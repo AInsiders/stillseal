@@ -8,7 +8,7 @@ This project uses **Android Gradle Plugin 9.2.1** and **Gradle 9.4.1** (the same
 
 ## Run / Play
 
-The green Run button builds an unsigned StillSeal APK with the existing apktool pipeline, signs it with the standard Android debug keystore, and installs `org.stillseal.rebuilt`. Android Studio then launches `org.stillseal.app.MainActivity`.
+The green Run button builds an unsigned StillSeal APK with the existing apktool pipeline, signs it with the standard Android debug keystore, and installs `org.stillseal.rebuilt.debug`. Android Studio then launches `org.stillseal.app.MainActivity`. That debug package is separate from the Play/evaluation package `org.stillseal.rebuilt`, so a Studio Run does not replace the user’s vault.
 
 Debug signing is automatic. You do not need the evaluation PKCS#12 for Play.
 
@@ -25,6 +25,6 @@ gradlew.bat assembleDebug
 gradlew.bat installDebug
 ```
 
-`installDebug` targets `emulator-5554` when that device is online. If an older signer of `org.stillseal.rebuilt` is installed, the build uninstalls it and retries.
+`installDebug` targets `emulator-5554` when that device is online. If the installed package has a different signer, the task fails with a signer-mismatch message and does **not** uninstall anything. Uninstall or reset the app yourself only if you intend to replace it.
 
 Apktool 3.0.3 (`apktool.jar`) and a Python with Pillow are required for the apktool rebuild. On this machine they are in `%USERPROFILE%\Stillseal-build` and recorded in `local.properties` (gitignored).

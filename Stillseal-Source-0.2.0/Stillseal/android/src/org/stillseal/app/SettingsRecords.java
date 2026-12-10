@@ -1,6 +1,9 @@
 package org.stillseal.app;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.security.MessageDigest;
 import java.util.Set;
 import org.json.JSONObject;
 
@@ -71,6 +74,34 @@ final class SettingsRecords {
   static void requireWipe(String confirm) throws IOException {
     if (!WIPE_PHRASE.equals(confirm))
       throw new IOException("Type WIPE ME to wipe this vault.");
+  }
+
+  static byte[] digestVaultFile(File file) throws IOException {
+    if (file == null || !file.isFile()) throw new IOException("Unlock your vault first.");
+    MessageDigest sha;
+    try {
+      sha = MessageDigest.getInstance("SHA-256");
+    } catch (Exception error) {
+      throw new IOException("StillSeal could not read the local vault file.");
+    }
+    try (FileInputStream in = new FileInputStream(file)) {
+      byte[] buf = new byte[8192];
+      int n;
+      while ((n = in.read(buf)) > 0) sha.update(buf, 0, n);
+    }
+    return sha.digest();
+  }
+
+  static void removeVaultFile(File file, byte[] expected) throws IOException {
+    if (file == null || !file.exists()) return;
+    if (expected == null) throw new IOException("Unlock your vault first.");
+    byte[] current = digestVaultFile(file);
+    if (!MessageDigest.isEqual(expected, current)) {
+      throw new IOException("The vault changed in another session. Unlock it again.");
+    }
+    if (!file.delete() && file.exists()) {
+      throw new IOException("StillSeal could not remove the local vault file.");
+    }
   }
 
   static Object operate(JSONObject state, String op, JSONObject data) throws Exception {

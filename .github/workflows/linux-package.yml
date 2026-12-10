@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - linux-package-0.2.3
+      - linux-package-0.2.4
 
 permissions:
   contents: read
@@ -57,9 +57,9 @@ jobs:
         run: |
           set -euo pipefail
           SRC="$GITHUB_WORKSPACE/Stillseal-Source-0.2.0/Stillseal"
-          OUT="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.3-x86_64.tar.xz"
-          SUM="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.3-x86_64.sha256"
-          SETUP_OUT="$GITHUB_WORKSPACE/dist/Stillseal-Setup"
+          OUT="$GITHUB_WORKSPACE/dist/stillseal_linux.tar.xz"
+          SUM="$GITHUB_WORKSPACE/dist/stillseal_linux.sha256"
+          SETUP_OUT="$GITHUB_WORKSPACE/dist/stillseal_linux"
           INFO="$GITHUB_WORKSPACE/dist/linux-build-info.txt"
           LOGO="$SRC/ui/assets/logo.png"
           mkdir -p "$(dirname "$OUT")"
@@ -89,26 +89,27 @@ jobs:
           python3 -m venv /tmp/stillseal-venv
           /tmp/stillseal-venv/bin/pip install -r "$SRC/requirements.txt" pyinstaller
           cd "$SRC"
-          /tmp/stillseal-venv/bin/python -m unittest tests.test_release tests.test_records tests.test_shred tests.test_settings tests.test_folder_zip
+          /tmp/stillseal-venv/bin/python -m unittest tests.test_release tests.test_records tests.test_shred tests.test_settings tests.test_folder_zip tests.test_linux_setup tests.test_gradle_install
           /tmp/stillseal-venv/bin/python "$SRC/tools/build_linux.py" "$OUT"
           /tmp/stillseal-venv/bin/python "$SRC/tools/verify_linux_bundle.py" "$OUT" "$SRC/ui/app.js"
           sha256sum "$OUT" | tee "$SUM"
           rm -rf /tmp/stillseal-setup-build
-          /tmp/stillseal-venv/bin/pyinstaller --noconfirm --onefile --windowed --name Stillseal-Setup \
+          /tmp/stillseal-venv/bin/pyinstaller --noconfirm --onefile --windowed --name stillseal_linux \
+            --hidden-import linux_install \
             --add-data "$LOGO:." \
             --distpath /tmp/stillseal-setup-build/dist --workpath /tmp/stillseal-setup-build/work \
             --specpath /tmp/stillseal-setup-build "$SRC/tools/setup/stillseal_setup.py"
-          install -m 755 /tmp/stillseal-setup-build/dist/Stillseal-Setup "$SETUP_OUT"
+          install -m 755 /tmp/stillseal-setup-build/dist/stillseal_linux "$SETUP_OUT"
           file "$SETUP_OUT"
           ls -lh "$OUT" "$SETUP_OUT" "$SUM" "$INFO"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: stillseal-linux-0.2.3
+          name: stillseal-linux-0.2.4
           if-no-files-found: error
           path: |
-            dist/Stillseal-Linux-0.2.3-x86_64.tar.xz
-            dist/Stillseal-Linux-0.2.3-x86_64.sha256
-            dist/Stillseal-Setup
+            dist/stillseal_linux.tar.xz
+            dist/stillseal_linux.sha256
+            dist/stillseal_linux
             dist/linux-build-info.txt

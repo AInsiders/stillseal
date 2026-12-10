@@ -6,6 +6,7 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -45,17 +46,25 @@ final class GutmannShred {
     final long ino;
     final long size;
     final long nlink;
+    final byte[] digest;
 
     FileId(String path, long dev, long ino, long size, long nlink) {
+      this(path, dev, ino, size, nlink, null);
+    }
+
+    FileId(String path, long dev, long ino, long size, long nlink, byte[] digest) {
       this.path = path;
       this.dev = dev;
       this.ino = ino;
       this.size = size;
       this.nlink = nlink;
+      this.digest = digest;
     }
 
     boolean same(FileId other) {
-      return other != null && dev == other.dev && ino == other.ino && size == other.size;
+      if (other == null || dev != other.dev || ino != other.ino || size != other.size) return false;
+      if (digest == null || other.digest == null) return digest == other.digest;
+      return MessageDigest.isEqual(digest, other.digest);
     }
   }
 
@@ -121,6 +130,11 @@ final class GutmannShred {
       throw new Skip("The original file changed or was replaced. It was not overwritten.");
     }
     try (FileChannel channel = FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.READ)) {
+      byte[] live = digest(channel, size);
+      channel.position(0);
+      if (identity != null && identity.digest != null && !MessageDigest.isEqual(identity.digest, live)) {
+        throw new Skip("The original file changed or was replaced. It was not overwritten.");
+      }
       overwrite(new ChannelSink(channel), size, cancel, progress);
     } catch (Skip | Interrupted error) {
       throw error;
@@ -171,6 +185,34 @@ final class GutmannShred {
       Skip skip = new Skip("StillSeal could not overwrite the original file. It was not shredded.");
       skip.initCause(error);
       throw skip;
+    }
+  }
+
+  static byte[] digest(FileChannel channel, long size) throws IOException {
+    try {
+      MessageDigest sha = MessageDigest.getInstance("SHA-256");
+      channel.position(0);
+      ByteBuffer buf = ByteBuffer.allocate(CHUNK);
+      long remaining = size;
+      while (remaining > 0) {
+        buf.clear();
+        if (remaining < buf.capacity()) buf.limit((int) remaining);
+        int n = channel.read(buf);
+        if (n <= 0) throw new Skip("The original file changed or was replaced. It was not overwritten.");
+        sha.update(buf.array(), 0, n);
+        remaining -= n;
+      }
+      return sha.digest();
+    } catch (java.security.NoSuchAlgorithmException error) {
+      throw new IOException("StillSeal could not bind to the original file. It was not overwritten.", error);
+    }
+  }
+
+  static byte[] digestBytes(byte[] data) throws IOException {
+    try {
+      return MessageDigest.getInstance("SHA-256").digest(data);
+    } catch (java.security.NoSuchAlgorithmException error) {
+      throw new IOException("StillSeal could not bind to the original file. It was not overwritten.", error);
     }
   }
 

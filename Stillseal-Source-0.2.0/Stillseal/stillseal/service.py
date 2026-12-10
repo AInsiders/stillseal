@@ -13,6 +13,11 @@ from . import archive, passwords, shred
 from .vault import Vault, VaultError
 
 
+def _skip_shred(result, reason):
+    result["shredSkipped"] = reason
+    return result
+
+
 def _emit(progress, done, total, message=None):
     if progress is None:
         return
@@ -63,6 +68,7 @@ def qr_read(parts):
 class Service:
     def __init__(self, directory):
         self.vault = Vault(directory)
+        archive.cleanup_abandoned(self.vault.directory)
 
     def run(self, op, data, paths=None, cancel=None, progress=None):
         paths = paths or {}
@@ -108,7 +114,7 @@ class Service:
             case "setAccent":
                 v.set_accent(data.get("accent"))
             case "wipeVault":
-                v.wipe(data.get("confirm"))
+                v.wipe(data.get("confirm"), data.get("revision"))
             case "saveText":
                 v.touch()
                 if not v.status()["unlocked"]:
@@ -149,14 +155,18 @@ class Service:
                     else "StillSeal could not bind to the original file. It was not overwritten."
                 )
         if kind != "text":
-            dest = archive.encrypt(kind, paths["source"], paths["out"], keys, signer, cancel, progress)
+            dest = archive.encrypt(
+                kind, paths["source"], paths["out"], keys, signer, cancel, progress,
+                workdir=self.vault.directory, source_id=identity if want_shred else None,
+            )
             result = {"path": str(dest), "name": dest.name, "shredded": False}
             if want_shred:
                 return self._maybe_shred(result, paths["source"], dest, identity, ids, cancel, progress, capture_reason)
             return result
         with tempfile.TemporaryDirectory(prefix=".stillseal-", dir=self.vault.directory) as scratch:
             dest = Path(scratch) / "text.mla"
-            archive.encrypt(kind, data.get("text", ""), dest, keys, signer, cancel, progress)
+            archive.encrypt(kind, data.get("text", ""), dest, keys, signer, cancel, progress,
+                            workdir=self.vault.directory)
             return {"text": archive.armor(dest.read_bytes()), "name": "sealed.txt"}
 
     def _verifiable_keys(self, recipient_ids):
@@ -167,42 +177,46 @@ class Service:
         return None, None
 
     def _maybe_shred(self, result, source, dest, identity, recipient_ids, cancel, progress, capture_reason=None):
-        def skip(reason):
-            result["shredSkipped"] = reason
-            return result
-
         if capture_reason:
-            return skip(capture_reason)
-        if identity is None:
-            return skip("StillSeal could not bind to the original file. It was not overwritten.")
+            return _skip_shred(result, capture_reason)
+        if identity is None or not identity.digest:
+            return _skip_shred(result, "StillSeal could not bind to the original file. It was not overwritten.")
         try:
             archive.sync_published(dest)
         except OSError:
-            return skip("StillSeal could not flush the encrypted archive. The original file was kept.")
+            return _skip_shred(result, "StillSeal could not flush the encrypted archive. The original file was kept.")
         private, trusted = self._verifiable_keys(recipient_ids)
         if not private:
-            return skip(
-                "No selected recipient can be verified from this unlocked vault. The original file was kept."
+            return _skip_shred(
+                result,
+                "No selected recipient can be verified from this unlocked vault. The original file was kept.",
             )
         _emit(progress, 0, 1, "Verifying encrypted archive…")
         try:
-            archive.verify(dest, private, trusted, self.vault.directory, cancel,
-                           lambda done, total: _emit(progress, done, total, "Verifying encrypted archive…"))
+            payload_digest = archive.file_payload_digest(
+                dest, private, trusted, self.vault.directory, cancel,
+                lambda done, total: _emit(progress, done, total, "Verifying encrypted archive…"))
         except archive.ArchiveError as error:
             if str(error) == "Operation canceled.":
                 raise
-            return skip(
-                "The encrypted archive could not be verified with a local recipient key. The original file was kept."
+            return _skip_shred(
+                result,
+                "The encrypted archive could not be verified with a local recipient key. The original file was kept.",
+            )
+        if payload_digest != identity.digest:
+            return _skip_shred(
+                result,
+                "The encrypted archive does not match the original file. The original file was kept.",
             )
         reason = shred.classify_storage(source)
         if reason:
-            return skip(reason)
+            return _skip_shred(result, reason)
         try:
             current = shred.capture(source)
         except (OSError, archive.ArchiveError):
-            return skip("The original file changed or was replaced. It was not overwritten.")
+            return _skip_shred(result, "The original file changed or was replaced. It was not overwritten.")
         if not shred.same_file(identity, current):
-            return skip("The original file changed or was replaced. It was not overwritten.")
+            return _skip_shred(result, "The original file changed or was replaced. It was not overwritten.")
 
         def report(done, total):
             _emit(progress, done, total, f"Shredding original… pass {done} of {total}")
@@ -213,10 +227,10 @@ class Service:
             result["shredWarning"] = str(error)
             return result
         except shred.ShredSkip as error:
-            return skip(str(error))
+            return _skip_shred(result, str(error))
         except archive.ArchiveError as error:
             if str(error) == "Operation canceled.":
-                return skip("Shredding was canceled. The original file was kept.")
+                return _skip_shred(result, "Shredding was canceled. The original file was kept.")
             result["shredWarning"] = shred.PARTIAL
             return result
         result["shredded"] = True

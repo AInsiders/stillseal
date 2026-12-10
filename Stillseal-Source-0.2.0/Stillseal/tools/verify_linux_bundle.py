@@ -29,6 +29,13 @@ def main() -> None:
         if len(hits) != 1:
             raise SystemExit("expected one ui/app.js, found: " + ", ".join(member.name for member in hits))
         got = hashlib.sha256(bundle.extractfile(hits[0]).read()).hexdigest()
+        meta = [
+            member
+            for member in bundle.getmembers()
+            if member.isfile() and member.name.replace("\\", "/").endswith("/stillseal.package.json")
+        ]
+        if len(meta) != 1:
+            raise SystemExit("expected authenticated stillseal.package.json in the Linux archive")
     print(hits[0].name)
     print("source_ui_app_js", want)
     print("bundle_ui_app_js", got)

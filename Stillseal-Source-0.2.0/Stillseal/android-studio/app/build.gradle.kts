@@ -53,7 +53,10 @@ val sdkDir = localProps.getProperty("sdk.dir")
     ?: System.getenv("ANDROID_HOME")
     ?: "${System.getProperty("user.home")}/AppData/Local/Android/Sdk"
 
-val unsignedApkProvider = layout.buildDirectory.file("stillseal/stillseal-unsigned.apk")
+fun unsignedApkFor(variantName: String) =
+    layout.buildDirectory.file("stillseal/stillseal-unsigned-$variantName.apk")
+
+val unsignedApkProvider = unsignedApkFor("release")
 val windows = System.getProperty("os.name").contains("Windows", ignoreCase = true)
 
 fun firstExisting(paths: List<File>): File? = paths.firstOrNull { it.isFile }
@@ -105,8 +108,8 @@ android {
         applicationId = "org.stillseal.rebuilt"
         minSdk = 30
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.3"
+        versionCode = 4
+        versionName = "0.2.4"
     }
     signingConfigs {
         named("debug") {
@@ -115,6 +118,7 @@ android {
     }
     buildTypes {
         debug {
+            applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
@@ -147,48 +151,56 @@ val debugSigning = android.signingConfigs.getByName("debug")
 val debugKeystoreFile: File = debugSigning.storeFile
     ?: File(System.getProperty("user.home"), ".android/debug.keystore")
 
-val rebuildUnsigned = tasks.register<Exec>("rebuildStillsealUnsigned") {
-    group = "build"
-    description = "Rebuild the unsigned StillSeal APK with apktool (no signing)."
-    workingDir = stillsealRoot
-    commandLine(
-        pythonExe.absolutePath,
-        rebuildScript.absolutePath,
-        "--android-dir", androidDir.absolutePath,
-        "--base", originalApk.absolutePath,
-        "--apktool", apktoolJar.absolutePath,
-        "--build-tools", buildToolsDir.absolutePath,
-        "--android-jar", androidJar.absolutePath,
-        "--output", unsignedApkProvider.get().asFile.absolutePath,
-        "--java", javaExe().absolutePath,
-    )
-    environment("JAVA_HOME", System.getProperty("java.home"))
-    inputs.file(rebuildScript)
-    inputs.file(originalApk)
-    inputs.file(apktoolJar)
-    listOf(
-        androidDir.resolve("src"),
-        androidDir.resolve("stubs"),
-        stillsealRoot.resolve("ui"),
-    ).forEach { dir ->
-        if (dir.isDirectory) inputs.dir(dir)
-    }
-    val applyPatches = androidDir.resolve("apply_patches.py")
-    val applyFilename = androidDir.resolve("apply_filename_patches.py")
-    if (applyPatches.isFile) inputs.file(applyPatches)
-    if (applyFilename.isFile) inputs.file(applyFilename)
-    outputs.file(unsignedApkProvider)
-    timeout.set(Duration.ofMinutes(12))
-    doFirst {
-        unsignedApkProvider.get().asFile.parentFile.mkdirs()
-        require(apktoolJar.isFile) {
-            "Apktool 3.0.3 JAR not found. Set stillseal.apktool in local.properties (see android-studio/README.md)."
+fun registerRebuild(variantName: String, applicationId: String) =
+    tasks.register<Exec>("rebuildStillsealUnsigned${variantName.replaceFirstChar { it.uppercase() }}") {
+        group = "build"
+        description = "Rebuild the unsigned StillSeal $variantName APK with apktool (no signing)."
+        workingDir = stillsealRoot
+        val unsigned = unsignedApkFor(variantName)
+        commandLine(
+            pythonExe.absolutePath,
+            rebuildScript.absolutePath,
+            "--android-dir", androidDir.absolutePath,
+            "--base", originalApk.absolutePath,
+            "--apktool", apktoolJar.absolutePath,
+            "--build-tools", buildToolsDir.absolutePath,
+            "--android-jar", androidJar.absolutePath,
+            "--output", unsigned.get().asFile.absolutePath,
+            "--java", javaExe().absolutePath,
+            "--application-id", applicationId,
+        )
+        environment("JAVA_HOME", System.getProperty("java.home"))
+        inputs.file(rebuildScript)
+        inputs.file(originalApk)
+        inputs.file(apktoolJar)
+        inputs.property("applicationId", applicationId)
+        listOf(
+            androidDir.resolve("src"),
+            androidDir.resolve("stubs"),
+            stillsealRoot.resolve("ui"),
+        ).forEach { dir ->
+            if (dir.isDirectory) inputs.dir(dir)
         }
-        require(pythonExe.isFile || pythonExe.name == "python") {
-            "Python with Pillow not found. Set stillseal.python in local.properties."
+        val applyPatches = androidDir.resolve("apply_patches.py")
+        val applyFilename = androidDir.resolve("apply_filename_patches.py")
+        if (applyPatches.isFile) inputs.file(applyPatches)
+        if (applyFilename.isFile) inputs.file(applyFilename)
+        outputs.file(unsigned)
+        timeout.set(Duration.ofMinutes(12))
+        doFirst {
+            unsigned.get().asFile.parentFile.mkdirs()
+            require(apktoolJar.isFile) {
+                "Apktool 3.0.3 JAR not found. Set stillseal.apktool in local.properties (see android-studio/README.md)."
+            }
+            require(pythonExe.isFile || pythonExe.name == "python") {
+                "Python with Pillow not found. Set stillseal.python in local.properties."
+            }
         }
     }
-}
+
+val rebuildUnsignedDebug = registerRebuild("debug", "org.stillseal.rebuilt.debug")
+val rebuildUnsignedRelease = registerRebuild("release", "org.stillseal.rebuilt")
+val rebuildUnsigned = rebuildUnsignedRelease
 
 data class StillsealSigning(
     val storeFile: File?,
@@ -255,7 +267,7 @@ fun signerPrefix(): List<String> =
     }
 
 fun writeStillsealApk(dest: File, variantName: String) {
-    val unsigned = unsignedApkProvider.get().asFile
+    val unsigned = unsignedApkFor(variantName).get().asFile
     val signing = signingFor(variantName)
     dest.parentFile.mkdirs()
     var ks = signing.storeFile
@@ -324,8 +336,8 @@ fun apkFilesFrom(task: Task): List<File> =
 
 tasks.matching { it.name == "packageDebug" || it.name == "packageRelease" }.configureEach {
     val variantName = if (name.endsWith("Release")) "release" else "debug"
-    dependsOn(rebuildUnsigned)
-    inputs.file(unsignedApkProvider)
+    dependsOn(if (variantName == "release") rebuildUnsignedRelease else rebuildUnsignedDebug)
+    inputs.file(unsignedApkFor(variantName))
     doLast {
         val apks = apkFilesFrom(this)
         val dests = apks.ifEmpty {
@@ -396,11 +408,14 @@ tasks.matching { it.name == "installDebug" || it.name == "installRelease" }.conf
             return@doFirst
         }
         logger.lifecycle("StillSeal: installing {} on {}", apk.name, serial)
-        var (_, text) = adbOutput("-s", serial, "install", "-r", "-d", apk.absolutePath)
+        val (_, text) = adbOutput("-s", serial, "install", "-r", "-d", apk.absolutePath)
         if (text.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || text.contains("signatures do not match")) {
-            logger.lifecycle("StillSeal: uninstalling org.stillseal.rebuilt on {} (signer mismatch)", serial)
-            adbOutput("-s", serial, "uninstall", "org.stillseal.rebuilt")
-            text = adbOutput("-s", serial, "install", "-r", "-d", apk.absolutePath).second
+            error(
+                "StillSeal: signer mismatch for the installed package. The installed app was NOT uninstalled, " +
+                    "so the on-device vault is unchanged. Uninstall the existing app yourself only if you intend " +
+                    "to replace it, then install again. Debug builds use applicationId org.stillseal.rebuilt.debug " +
+                    "so they do not replace org.stillseal.rebuilt."
+            )
         }
         if (!text.contains("Success")) {
             logger.warn("StillSeal pre-install on {}: {}", serial, text.trim())

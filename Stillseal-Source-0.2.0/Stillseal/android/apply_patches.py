@@ -7,6 +7,9 @@ from PIL import Image, ImageDraw
 
 project = Path(__file__).resolve().parents[1]
 target = Path(sys.argv[1])
+package_id = sys.argv[2] if len(sys.argv) > 2 else "org.stillseal.rebuilt"
+if package_id not in ("org.stillseal.rebuilt", "org.stillseal.rebuilt.debug"):
+    raise ValueError("Unexpected Android applicationId")
 source = target / "smali/org/stillseal/app"
 
 LAUNCHER_BG = (0x0C, 0x16, 0x1E, 255)
@@ -376,9 +379,9 @@ replace(bridge, """    :cond_6
 
     :password_delivered
     .line 527""")
-bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.3"'))
+bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.4"'))
 manifest = target / "AndroidManifest.xml"
-replace(manifest, 'package="org.stillseal.app"', 'package="org.stillseal.rebuilt"')
+replace(manifest, 'package="org.stillseal.app"', f'package="{package_id}"')
 replace(manifest, 'android:icon="@mipmap/ic_launcher"',
         'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"')
 replace(manifest, 'android:name=".MainActivity"', 'android:name="org.stillseal.app.MainActivity"')
@@ -397,7 +400,7 @@ replace(
     '        <service android:exported="false" android:isolatedProcess="true" android:name="org.stillseal.app.IsolatedReader" android:process=":archive_reader" android:stopWithTask="true"/>\n'
     '        <service android:exported="false" android:foregroundServiceType="dataSync" android:name="org.stillseal.app.EncryptKeepAliveService" android:stopWithTask="false"/>',
 )
-replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 3\n  versionName: 0.2.3")
+replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 4\n  versionName: 0.2.4")
 replace(target / "res/values/strings.xml", ">Stillseal</string>", ">StillSeal</string>")
 ops = target / "smali/org/stillseal/app/ArchiveOps.smali"
 replace(ops, ".method private static read(", ".method static read(")

@@ -95,8 +95,8 @@ def rebuild(args: argparse.Namespace) -> None:
             command(java, work, timeout, *items)
 
         run("java", "-jar", apktool, "d", "-p", framework, "-o", tree, original, timeout=600)
-        for patch in ("apply_patches.py", "apply_filename_patches.py"):
-            run(sys.executable, android / patch, tree, timeout=300)
+        run(sys.executable, android / "apply_patches.py", tree, args.application_id, timeout=300)
+        run(sys.executable, android / "apply_filename_patches.py", tree, timeout=300)
         stubs = sorted((android / "stubs").rglob("*.java"))
         sources = sorted((android / "src").rglob("*.java"))
         run(
@@ -155,6 +155,7 @@ def main() -> None:
     parser.add_argument("--android-jar", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--java", type=Path)
+    parser.add_argument("--application-id", default="org.stillseal.rebuilt")
     rebuild(parser.parse_args())
 
 

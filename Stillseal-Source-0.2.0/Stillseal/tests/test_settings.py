@@ -104,6 +104,28 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.call("state")["accent"], "blue")
         self.assertEqual(self.call("state")["identities"], [])
 
+    def test_wipe_revision_mismatch_refuses(self):
+        self.call("generateKey", {"name": "Mine"})
+        stale = self.call("state")["revision"]
+        self.assertTrue(stale)
+        another = Service(self.root / "vault")
+        self.addCleanup(another.vault.lock)
+        another.run("unlockVault", {"password": PASSWORD})
+        self.call("setAccent", {"accent": "green"})
+        with self.assertRaisesRegex(VaultError, "changed"):
+            another.run("wipeVault", {"confirm": WIPE_PHRASE})
+        self.assertTrue(another.vault.status()["locked"])
+        status = self.call("state")
+        self.assertTrue(status["exists"])
+        self.assertEqual(status["accent"], "green")
+        with self.assertRaisesRegex(VaultError, "changed"):
+            self.call("wipeVault", {"confirm": WIPE_PHRASE, "revision": stale})
+        self.assertTrue(self.call("state")["locked"])
+        self.call("unlockVault", {"password": PASSWORD})
+        self.assertTrue(self.call("state")["exists"])
+        self.call("wipeVault", {"confirm": WIPE_PHRASE, "revision": self.call("state")["revision"]})
+        self.assertFalse(self.call("state")["exists"])
+
     def test_android_and_desktop_share_setting_keys(self):
         java = (ROOT / "android" / "src" / "org" / "stillseal" / "app" / "SettingsRecords.java").read_text(
             encoding="utf-8"
@@ -121,6 +143,8 @@ class Settings(unittest.TestCase):
         self.assertIn("WIPE ME", js)
         self.assertIn("setAccent", js)
         self.assertIn("wipeVault", js)
+        self.assertIn("local vault/database file", js)
+        self.assertIn("revision", js)
         self.assertEqual(SETTINGS, "settings")
         self.assertEqual(WIPE_PHRASE, "WIPE ME")
 

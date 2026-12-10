@@ -55,6 +55,15 @@ class AndroidFolderZipHost(unittest.TestCase):
                 timeout=60,
             )
 
+    def test_folder_zip_uses_private_staging(self):
+        text = (HERE.parent / "android" / "src" / "org" / "stillseal" / "app" / "FolderZip.java").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("stillseal-rebuilt-stage", text)
+        self.assertIn("cleanupAbandoned", text)
+        self.assertIn("privateStaging", text)
+        self.assertNotIn('File.createTempFile("stillseal-folder-", ".zip");', text)
+
     def test_app_js_progress_and_folder_status(self):
         text = (HERE.parent / "ui" / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="job-progress"', text)

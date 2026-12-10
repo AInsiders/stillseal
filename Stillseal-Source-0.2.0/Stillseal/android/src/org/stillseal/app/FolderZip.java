@@ -26,16 +26,19 @@ final class FolderZip {
   static void prepare(Context context, Payload payload, AtomicBoolean cancel) throws IOException {
     if (payload == null || !"folder".equals(payload.kind)) return;
     payload.packed = true;
-    File zip = File.createTempFile("stillseal-folder-", ".zip", context.getCacheDir());
+    File cache = context != null ? context.getCacheDir() : null;
+    cleanupAbandoned(cache);
+    File zip = File.createTempFile("stillseal-folder-", ".zip", privateStaging(cache));
     zip.deleteOnExit();
     payload.zip = zip;
     try {
       pack(context, payload, zip, cancel);
       payload.zipSize = zip.length();
       if (payload.zipSize > MAX) throw new IOException("The archive exceeds 1 TiB.");
-    } catch (IOException error) {
+    } catch (Exception error) {
       cleanup(payload);
-      throw error;
+      if (error instanceof IOException) throw (IOException) error;
+      throw new IOException(error);
     }
   }
 
@@ -87,7 +90,9 @@ final class FolderZip {
 
   static void read(DataInputStream in, Payload payload, Payload.Receiver receiver,
       AtomicBoolean cancel) throws IOException {
-    File zip = File.createTempFile("stillseal-folder-", ".zip");
+    File staging = privateStaging(null);
+    cleanupAbandoned(staging);
+    File zip = File.createTempFile("stillseal-folder-", ".zip", staging);
     zip.deleteOnExit();
     try {
       restore(in, zip, cancel);
@@ -95,6 +100,11 @@ final class FolderZip {
       for (Payload.Row row : payload.rows) specs.add(new ZipSafety.Spec(row.path, row.dir, row.n));
       ZipSafety.extract(zip, specs, new ReceiverSink(payload, receiver), cancel, FolderZip::note);
       if (in.read() != -1) throw Payload.invalid();
+    } catch (Exception error) {
+      //noinspection ResultOfMethodCallIgnored
+      zip.delete();
+      if (error instanceof IOException) throw (IOException) error;
+      throw new IOException(error);
     } finally {
       //noinspection ResultOfMethodCallIgnored
       zip.delete();
@@ -108,6 +118,33 @@ final class FolderZip {
     if (zip != null) {
       //noinspection ResultOfMethodCallIgnored
       zip.delete();
+    }
+  }
+
+  static File privateStaging(File preferred) throws IOException {
+    File base = preferred != null && preferred.isDirectory() ? preferred
+        : new File(System.getProperty("java.io.tmpdir", "."));
+    File dir = new File(base, "stillseal-rebuilt-stage");
+    if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
+      throw new IOException("StillSeal could not create a private folder zip.");
+    }
+    return dir;
+  }
+
+  static void cleanupAbandoned(File directory) {
+    if (directory == null || !directory.isDirectory()) return;
+    File[] files = directory.listFiles();
+    if (files == null) return;
+    for (File file : files) {
+      String name = file.getName();
+      if (file.isFile() && name.startsWith("stillseal-folder-") && name.endsWith(".zip")) {
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+      } else if (file.isDirectory() && "stillseal-rebuilt-stage".equals(name)) {
+        cleanupAbandoned(file);
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+      }
     }
   }
 

@@ -13,6 +13,8 @@ import android.system.StructStat;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.security.MessageDigest;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -95,8 +97,9 @@ final class ShredAfterEncrypt {
       return;
     }
     JobKeepAlive.progress(bridge, job, 0, "Verifying encrypted archive…");
+    byte[] payloadDigest;
     try {
-      verify(bridge.host(), job, result, privateKeys, vault.verificationKeys());
+      payloadDigest = verify(bridge.host(), job, result, privateKeys, vault.verificationKeys());
     } catch (Exception error) {
       if ("Operation canceled.".equals(message(error))) throw error;
       result.put("shredSkipped",
@@ -104,6 +107,11 @@ final class ShredAfterEncrypt {
       return;
     } finally {
       wipe(privateKeys);
+    }
+    if (identity.digest == null || payloadDigest == null || !MessageDigest.isEqual(identity.digest, payloadDigest)) {
+      result.put("shredSkipped",
+          "The encrypted archive does not match the original file. The original file was kept.");
+      return;
     }
     File file = new File(identity.path);
     GutmannShred.FileId current;
@@ -126,7 +134,7 @@ final class ShredAfterEncrypt {
     result.put("shredded", true);
   }
 
-  private static void verify(Context context, Job job, JSONObject result, byte[][] privateKeys,
+  private static byte[] verify(Context context, Job job, JSONObject result, byte[][] privateKeys,
       byte[][] trusted) throws Exception {
     Uri dest = Uri.parse(result.optString("path"));
     if (dest == null || dest.getScheme() == null) {
@@ -140,7 +148,9 @@ final class ShredAfterEncrypt {
               total <= 0 ? 0 : (int) Math.min(99, done * 100 / total),
               "Verifying encrypted archive…");
       ArchiveOps.snapshot(context, "file", "", dest, tmp, cancel, progress);
-      ArchiveOps.read(context, tmp, privateKeys, trusted, new DiscardReceiver(), cancel, progress, 0, 1000);
+      HashingReceiver receiver = new HashingReceiver();
+      ArchiveOps.read(context, tmp, privateKeys, trusted, receiver, cancel, progress, 0, 1000);
+      return receiver.digest();
     } finally {
       ArchiveOps.release(tmp);
     }
@@ -152,7 +162,9 @@ final class ShredAfterEncrypt {
     try {
       FileDescriptor fd = pfd.getFileDescriptor();
       StructStat st = Os.fstat(fd);
-      GutmannShred.FileId current = new GutmannShred.FileId(identity.path, st.st_dev, st.st_ino, st.st_size, st.st_nlink);
+      byte[] live = digestFd(fd, st.st_size);
+      GutmannShred.FileId current = new GutmannShred.FileId(
+          identity.path, st.st_dev, st.st_ino, st.st_size, st.st_nlink, live);
       if (!identity.same(current)) {
         throw new GutmannShred.Skip("The original file changed or was replaced. It was not overwritten.");
       }
@@ -194,7 +206,9 @@ final class ShredAfterEncrypt {
     }
     ParcelFileDescriptor pfd = FilesAPI.open(context, uri, "rw");
     StructStat st = Os.fstat(pfd.getFileDescriptor());
-    if (st.st_dev != identity.dev || st.st_ino != identity.ino || st.st_size != identity.size) {
+    byte[] live = digestFd(pfd.getFileDescriptor(), st.st_size);
+    if (st.st_dev != identity.dev || st.st_ino != identity.ino || st.st_size != identity.size
+        || identity.digest == null || !MessageDigest.isEqual(identity.digest, live)) {
       pfd.close();
       throw new GutmannShred.Skip("The original file changed or was replaced. It was not overwritten.");
     }
@@ -237,7 +251,8 @@ final class ShredAfterEncrypt {
       } catch (ErrnoException error) {
         throw new GutmannShred.Skip("StillSeal could not bind to the original file. It was not overwritten.");
       }
-      return new GutmannShred.FileId(path, st.st_dev, st.st_ino, st.st_size, st.st_nlink);
+      byte[] digest = digestFd(pfd.getFileDescriptor(), st.st_size);
+      return new GutmannShred.FileId(path, st.st_dev, st.st_ino, st.st_size, st.st_nlink, digest);
     } finally {
       pfd.close();
     }
@@ -254,7 +269,30 @@ final class ShredAfterEncrypt {
     if (st.st_nlink > 1) {
       throw new GutmannShred.Skip("The original file has multiple hard links. It was not overwritten.");
     }
-    return new GutmannShred.FileId(file.getAbsolutePath(), st.st_dev, st.st_ino, st.st_size, st.st_nlink);
+    FileDescriptor raw = Os.open(file.getAbsolutePath(), OsConstants.O_RDONLY | OsConstants.O_NOFOLLOW, 0);
+    try {
+      byte[] digest = digestFd(raw, st.st_size);
+      return new GutmannShred.FileId(file.getAbsolutePath(), st.st_dev, st.st_ino, st.st_size, st.st_nlink, digest);
+    } finally {
+      try { Os.close(raw); } catch (ErrnoException ignored) {}
+    }
+  }
+
+  private static byte[] digestFd(FileDescriptor fd, long size) throws Exception {
+    MessageDigest sha = MessageDigest.getInstance("SHA-256");
+    Os.lseek(fd, 0, OsConstants.SEEK_SET);
+    byte[] buf = new byte[GutmannShred.CHUNK];
+    long remaining = size;
+    while (remaining > 0) {
+      int n = Os.read(fd, buf, 0, (int) Math.min(buf.length, remaining));
+      if (n <= 0) {
+        throw new GutmannShred.Skip("The original file changed or was replaced. It was not overwritten.");
+      }
+      sha.update(buf, 0, n);
+      remaining -= n;
+    }
+    Os.lseek(fd, 0, OsConstants.SEEK_SET);
+    return sha.digest();
   }
 
   private static String realPath(ParcelFileDescriptor pfd, Uri uri) {
@@ -338,10 +376,23 @@ final class ShredAfterEncrypt {
     }
   }
 
-  private static final class DiscardReceiver implements Payload.Receiver {
+  private static final class HashingReceiver implements Payload.Receiver {
+    private final MessageDigest sha;
+
+    HashingReceiver() throws Exception {
+      sha = MessageDigest.getInstance("SHA-256");
+    }
+
     public void start(Payload payload) {}
     public void directory(Payload.Row row) {}
-    public java.io.OutputStream file(Payload.Row row) { return Payload.DISCARD; }
+    public OutputStream file(Payload.Row row) {
+      return new OutputStream() {
+        public void write(int b) { sha.update((byte) b); }
+        public void write(byte[] b, int off, int len) { sha.update(b, off, len); }
+      };
+    }
+
+    byte[] digest() { return sha.digest(); }
   }
 
   private static final class OsSink implements GutmannShred.Sink {

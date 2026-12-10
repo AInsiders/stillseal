@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import os
-import shutil
 import sys
-import tarfile
 import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from linux_install import ARCHIVE_NAMES, InstallError, default_archive as locate_archive, install as install_package
 
 BG = "#0c161e"
 CARD = "#17202a"
@@ -16,7 +17,7 @@ FG = "#e6eaf0"
 MUTED = "#b5bec9"
 ACCENT = "#0092ff"
 ACCENT_TEXT = "#041018"
-ARCHIVE_NAME = "Stillseal-Linux-0.2.3-x86_64.tar.xz"
+ARCHIVE_NAME = ARCHIVE_NAMES[0]
 
 
 def program_directory() -> Path:
@@ -43,11 +44,7 @@ def logo_path() -> Path | None:
 
 
 def default_archive() -> Path | None:
-    chosen = os.environ.get("STILLSEAL_ARCHIVE")
-    if chosen and Path(chosen).is_file():
-        return Path(chosen)
-    sibling = program_directory() / ARCHIVE_NAME
-    return sibling if sibling.is_file() else None
+    return locate_archive(program_directory())
 
 
 def glibc_ok() -> str | None:
@@ -162,19 +159,8 @@ class Setup(tk.Tk):
 
     def _install(self, archive: Path, destination: Path) -> None:
         try:
-            if destination.exists():
-                shutil.rmtree(destination)
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            with tarfile.open(archive, "r:xz") as bundle:
-                member = next((item for item in bundle.getmembers() if item.name == "Stillseal/Stillseal"), None)
-                if member is None:
-                    raise RuntimeError("This archive does not contain the StillSeal program.")
-                bundle.extractall(destination.parent, filter="data")
-            extracted = destination.parent / "Stillseal"
-            if extracted.resolve() != destination.resolve():
-                extracted.rename(destination)
+            install_package(archive, destination)
             program = destination / "Stillseal"
-            program.chmod(0o755)
             apps = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "applications"
             apps.mkdir(parents=True, exist_ok=True)
             icon = destination / "ui" / "assets" / "logo.png"

@@ -617,9 +617,9 @@
       '<div class="accent-picker" role="group" aria-label="Accent color">' +
       swatches +
       '</div></section>' +
-      '<section class="panel list-card wipe-panel"><div class="list-head"><h2>Wipe database</h2></div>' +
-      '<p>Removes identities, contacts, passwords, and other vault data stored on this device. This cannot be undone, except by restoring a backup you already exported.</p>' +
-      btn('wipe-vault', 'Wipe local database', null, 'danger') +
+      '<section class="panel list-card wipe-panel"><div class="list-head"><h2>Wipe local vault file</h2></div>' +
+      '<p>Removes the local vault/database file on this device (identities, contacts, passwords, and settings stored in that file). This cannot be undone, except by restoring a backup you already exported.</p>' +
+      btn('wipe-vault', 'Wipe local vault file', null, 'danger') +
       '</section>'
     );
   }
@@ -1150,26 +1150,27 @@
     });
   }
   function wipeDatabase() {
+    const revision = vault.revision || null;
     modal({
-      title: 'Wipe local database?',
+      title: 'Wipe local vault file?',
       description:
-        'This removes identities, contacts, passwords, and vault data on this device. It cannot be undone, except by restoring a backup you already exported.',
+        'This removes the local vault/database file on this device (identities, contacts, passwords, and settings stored in that file). It cannot be undone, except by restoring a backup you already exported.',
       body: field(
         'wipe-phrase',
         'Type WIPE ME to confirm',
         'text',
         'required autocomplete="off" spellcheck="false" autocapitalize="off"',
       ),
-      confirm: 'Wipe database',
+      confirm: 'Wipe vault file',
       submit: async (data) => {
         if (data['wipe-phrase'] !== 'WIPE ME')
           throw Error('Type WIPE ME to confirm.');
-        await bridge('wipeVault', { confirm: data['wipe-phrase'] });
+        await bridge('wipeVault', { confirm: data['wipe-phrase'], revision });
         applyAccent('blue');
         await update();
         closeModal();
         changePage('vault');
-        toast('Local database wiped.');
+        toast('Local vault file removed.');
       },
     });
     const phrase = $('wipe-phrase');

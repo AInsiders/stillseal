@@ -6,6 +6,8 @@ import tempfile
 import unittest
 import zipfile
 
+from unittest import mock
+
 from stillseal import archive
 from stillseal.service import Service
 
@@ -160,6 +162,37 @@ class FolderZipRoundTrip(unittest.TestCase):
         restored = self.service.run("decrypt", {"mode": "text", "text": packet["text"],
                                                 "privateKeyId": self.recipient})
         self.assertEqual(restored["text"], "hello folder zip")
+
+    def test_failed_folder_encrypt_leaves_no_zip_beside_destination(self):
+        source = self.root / "Project"
+        source.mkdir()
+        (source / "notes.txt").write_bytes(b"notes")
+        dest_dir = self.root / "publish"
+        dest_dir.mkdir()
+        sealed = dest_dir / "project.mla"
+        with mock.patch(
+            "stillseal.archive._run",
+            side_effect=archive.ArchiveError("The archive engine could not complete the operation."),
+        ):
+            with self.assertRaises(archive.ArchiveError):
+                self.service.run(
+                    "encrypt",
+                    {"mode": "folder", "recipientIds": [self.recipient]},
+                    {"source": source, "out": sealed},
+                )
+        self.assertFalse(sealed.exists())
+        self.assertEqual(list(dest_dir.glob("*.zip")), [])
+        self.assertEqual(list(dest_dir.glob(".stillseal-*")), [])
+        self.assertFalse(any(path.suffix == ".zip" for path in dest_dir.rglob("*")))
+
+    def test_abandoned_staging_is_removed_on_startup(self):
+        leftover = self.root / "vault" / ".stillseal-stage"
+        leftover.mkdir()
+        junk = leftover / "stillseal-folder-abandoned.zip"
+        junk.write_bytes(b"PK leftover")
+        archive.cleanup_abandoned(self.root / "vault")
+        self.assertFalse(junk.exists())
+        self.assertFalse(leftover.exists())
 
 
 if __name__ == "__main__":

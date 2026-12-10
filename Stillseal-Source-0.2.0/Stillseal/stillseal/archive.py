@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import subprocess
 import tarfile
@@ -32,10 +33,64 @@ RESERVED = re.compile(r"(?i)^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?
 _ZIP_OK = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
 _REMOTE_TYPES = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "afs", "ceph", "glusterfs", "ncpfs",
                  "autofs", "davfs", "fuse.sshfs", "fuse.rclone", "fuse.gvfsd-fuse", "fuse.davfs"}
+_CLOUD_PARTS = {"onedrive", "dropbox", "google drive", "icloud drive", "icloud", "box", "pcloud drive"}
+STAGE_PREFIX = ".stillseal-"
+STAGE_DIR_NAME = ".stillseal-stage"
 
 
 class ArchiveError(ValueError):
     """A local file or authentication error suitable for display."""
+
+
+def _looks_cloud(path):
+    try:
+        parts = {part.lower() for part in Path(path).resolve().parts}
+    except OSError:
+        parts = {part.lower() for part in Path(path).parts}
+    return bool(parts & _CLOUD_PARTS)
+
+
+def _private_stage_dir(workdir):
+    """Private local directory for plaintext zip staging. Never the archive destination parent."""
+    candidates = []
+    if workdir is not None:
+        candidates.append(Path(workdir))
+    candidates.append(Path(tempfile.gettempdir()))
+    for base in candidates:
+        try:
+            checked = safe_local(base)
+        except (OSError, ArchiveError):
+            continue
+        if _looks_cloud(checked):
+            continue
+        stage = checked / STAGE_DIR_NAME
+        try:
+            stage.mkdir(parents=True, exist_ok=True, mode=0o700)
+            return stage
+        except OSError:
+            continue
+    raise ArchiveError("StillSeal could not find a private local folder for temporary files.")
+
+
+def cleanup_abandoned(directory):
+    """Remove leftover plaintext staging files from a previous run."""
+    if directory is None:
+        return
+    root = Path(directory)
+    if not root.is_dir():
+        return
+    for item in list(root.iterdir()):
+        name = item.name
+        if not (name.startswith(STAGE_PREFIX) or name == STAGE_DIR_NAME or (
+                name.startswith("stillseal-folder-") and name.endswith(".zip"))):
+            continue
+        try:
+            if item.is_dir():
+                shutil.rmtree(item)
+            elif item.is_file():
+                item.unlink()
+        except OSError:
+            pass
 
 
 def _note(progress, done, total, message=None):
@@ -151,6 +206,21 @@ def sync_published(path):
 
 class _Discard:
     def write(self, data):
+        return len(data)
+
+    def flush(self):
+        return None
+
+    def close(self):
+        return None
+
+
+class _HashWriter:
+    def __init__(self, hasher):
+        self.hasher = hasher
+
+    def write(self, data):
+        self.hasher.update(data)
         return len(data)
 
     def flush(self):
@@ -313,7 +383,7 @@ def _padding(length):
     return b"\0" * (-length % 512)
 
 
-def _transfer(source, output, length, cancel=None):
+def _transfer(source, output, length, cancel=None, hasher=None):
     remaining = length
     while remaining:
         if cancel and cancel.is_set():
@@ -321,30 +391,40 @@ def _transfer(source, output, length, cancel=None):
         data = source.read(min(remaining, CHUNK))
         if not data:
             raise ArchiveError("The file ended before its declared size.")
+        if hasher is not None:
+            hasher.update(data)
         if output is not None:
             output.write(data)
         remaining -= len(data)
 
 
-def _writer(rows, manifest, cancel, progress):
+def _writer(rows, manifest, cancel, progress, source_id=None):
     def feed(output):
         goal = sum(row[2] for row in rows) + len(manifest)
         done = len(manifest)
         output.write(_header("stillseal.json", len(manifest)))
         output.write(manifest + _padding(len(manifest)))
+        hasher = hashlib.sha256() if source_id is not None else None
         for index, (_, kind, size, source) in enumerate(rows):
             if kind == "d":
                 continue
             with (io.BytesIO(source) if isinstance(source, bytes) else read_file(source)) as data:
+                if source_id is not None and not isinstance(source, bytes):
+                    info = os.fstat(data.fileno())
+                    if (info.st_dev != source_id.dev or info.st_ino != source_id.ino
+                            or info.st_size != source_id.size):
+                        raise ArchiveError("The original file changed or was replaced.")
                 for part, length in enumerate(_parts(size)):
                     record = f"items/{index}" + (f".{part}" if part else "")
                     output.write(_header(record, length))
-                    _transfer(data, output, length, cancel)
+                    _transfer(data, output, length, cancel, hasher)
                     output.write(_padding(length))
                     done += length
                     _note(progress, done, goal, "Encrypting…")
                 if data.read(1):
                     raise ArchiveError("An input file changed during encryption.")
+        if source_id is not None and hasher is not None and hasher.digest() != source_id.digest:
+            raise ArchiveError("The original file changed during encryption.")
         output.write(b"\0" * 1024)
     return feed
 
@@ -374,51 +454,63 @@ def _zip_forbidden(info):
     return stat.S_ISDIR(mode) and not info.filename.endswith("/")
 
 
-def _write_folder_zip(rows, zip_path, cancel, progress=None):
+def _write_folder_zip(rows, zip_file, cancel, progress=None):
     goal = sum(size for _, kind, size, _ in rows if kind == "f") or 1
     done = 0
     _note(progress, 0, goal, "Zipping folder…")
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
-        for rel, kind, size, source in rows:
-            if cancel and cancel.is_set():
-                raise ArchiveError("Operation canceled.")
-            if kind == "d":
-                info = zipfile.ZipInfo(rel + "/")
+    close = False
+    if not hasattr(zip_file, "write"):
+        zip_file = Path(zip_file).open("wb")
+        close = True
+    try:
+        with zipfile.ZipFile(zip_file, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+            for rel, kind, size, source in rows:
+                if cancel and cancel.is_set():
+                    raise ArchiveError("Operation canceled.")
+                if kind == "d":
+                    info = zipfile.ZipInfo(rel + "/")
+                    info.create_system = 3
+                    info.external_attr = (0o40700 << 16) | 0x10
+                    zf.writestr(info, b"")
+                    continue
+                info = zipfile.ZipInfo(rel)
+                info.compress_type = zipfile.ZIP_DEFLATED
                 info.create_system = 3
-                info.external_attr = (0o40700 << 16) | 0x10
-                zf.writestr(info, b"")
-                continue
-            info = zipfile.ZipInfo(rel)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.create_system = 3
-            info.external_attr = 0o100600 << 16
-            with read_file(source) as data, zf.open(info, "w") as dest:
-                _transfer(data, dest, size, cancel)
-                if data.read(1):
-                    raise ArchiveError("An input file changed during encryption.")
-            done += size
-            _note(progress, done, goal, "Zipping folder…")
-    with zip_path.open("r+b") as handle:
-        os.fsync(handle.fileno())
-    return zip_path.stat().st_size
+                info.external_attr = 0o100600 << 16
+                with read_file(source) as data, zf.open(info, "w") as dest:
+                    _transfer(data, dest, size, cancel)
+                    if data.read(1):
+                        raise ArchiveError("An input file changed during encryption.")
+                done += size
+                _note(progress, done, goal, "Zipping folder…")
+        zip_file.flush()
+        try:
+            os.fsync(zip_file.fileno())
+        except (OSError, AttributeError, io.UnsupportedOperation):
+            pass
+        zip_file.seek(0, io.SEEK_END)
+        return zip_file.tell()
+    finally:
+        if close:
+            zip_file.close()
 
 
-def _zip_feed(zip_path, zip_size, manifest, cancel, progress):
+def _zip_feed(zip_stream, zip_size, manifest, cancel, progress):
     def feed(output):
         goal = zip_size + len(manifest)
         done = len(manifest)
         output.write(_header("stillseal.json", len(manifest)))
         output.write(manifest + _padding(len(manifest)))
-        with read_file(zip_path) as data:
-            for part, length in enumerate(_parts(zip_size)):
-                record = FOLDER_ZIP + (f".{part}" if part else "")
-                output.write(_header(record, length))
-                _transfer(data, output, length, cancel)
-                output.write(_padding(length))
-                done += length
-                _note(progress, done, goal, "Encrypting…")
-            if data.read(1):
-                raise ArchiveError("An input file changed during encryption.")
+        zip_stream.seek(0)
+        for part, length in enumerate(_parts(zip_size)):
+            record = FOLDER_ZIP + (f".{part}" if part else "")
+            output.write(_header(record, length))
+            _transfer(zip_stream, output, length, cancel)
+            output.write(_padding(length))
+            done += length
+            _note(progress, done, goal, "Encrypting…")
+        if zip_stream.read(1):
+            raise ArchiveError("An input file changed during encryption.")
         output.write(b"\0" * 1024)
     return feed
 
@@ -500,7 +592,8 @@ def _extract_folder_zip(zip_path, root, rows, mapped, cancel, progress=None):
             _note(progress, done, goal, "Unzipping folder…")
 
 
-def encrypt(kind, source, destination, recipients, signer, cancel=None, progress=None):
+def encrypt(kind, source, destination, recipients, signer, cancel=None, progress=None,
+            workdir=None, source_id=None):
     name, rows = _items(kind, source, cancel)
     if sum(row[2] for row in rows) > MAX_FILE:
         raise ArchiveError("The archive exceeds 1 TiB.")
@@ -518,22 +611,29 @@ def encrypt(kind, source, destination, recipients, signer, cancel=None, progress
     destination = safe_local(destination, missing=True)
     if kind == "folder" and destination.is_relative_to(safe_local(source)):
         raise ArchiveError("Choose a destination outside the source folder.")
-    with tempfile.TemporaryDirectory(prefix=".stillseal-", dir=destination.parent) as temporary:
-        stage = Path(temporary) / "archive"
+    zip_stream = None
+    try:
         if kind == "folder":
-            zip_path = Path(temporary) / "folder.zip"
-            zip_size = _write_folder_zip(rows, zip_path, cancel, progress)
+            stage_dir = _private_stage_dir(workdir)
+            zip_stream = tempfile.SpooledTemporaryFile(
+                max_size=32 * 1024 * 1024, dir=stage_dir, prefix=".stillseal-zip-")
+            zip_size = _write_folder_zip(rows, zip_stream, cancel, progress)
             if zip_size > MAX_FILE:
                 raise ArchiveError("The archive exceeds 1 TiB.")
-            feed = _zip_feed(zip_path, zip_size, manifest, cancel, progress)
+            feed = _zip_feed(zip_stream, zip_size, manifest, cancel, progress)
         else:
-            feed = _writer(rows, manifest, cancel, progress)
-        _run("encrypt", keys=recipients, other=[signer] if signer else [], paths=(stage,),
-             feed=feed, cancel=cancel, progress=progress)
-        if cancel and cancel.is_set():
-            raise ArchiveError("Operation canceled.")
-        publish(stage, destination)
-    return destination
+            feed = _writer(rows, manifest, cancel, progress, source_id=source_id if kind == "file" else None)
+        with tempfile.TemporaryDirectory(prefix=".stillseal-", dir=destination.parent) as temporary:
+            stage = Path(temporary) / "archive"
+            _run("encrypt", keys=recipients, other=[signer] if signer else [], paths=(stage,),
+                 feed=feed, cancel=cancel, progress=progress)
+            if cancel and cancel.is_set():
+                raise ArchiveError("Operation canceled.")
+            publish(stage, destination)
+        return destination
+    finally:
+        if zip_stream is not None:
+            zip_stream.close()
 
 
 def _manifest(stream, signer):
@@ -705,6 +805,49 @@ def decrypt(source, output, private, trusted, workdir, cancel=None, progress=Non
                     raise ArchiveError("Operation canceled.")
                 publish(root, output / name)
             return {"name": name, "path": str(output / name), "renamed": renamed, "signerFingerprint": signer}
+
+
+def file_payload_digest(source, private, trusted, workdir, cancel=None, progress=None):
+    """SHA-256 of the original file bytes inside a verified single-file archive."""
+    if not private:
+        raise ArchiveError("Generate or import a private identity first.")
+    hasher = hashlib.sha256()
+    with _stage(workdir) as work:
+        pinned = work / "ciphertext"
+        with pinned.open("xb") as copy:
+            with read_file(source) as incoming:
+                size = os.fstat(incoming.fileno()).st_size
+                if size > MAX_FILE + 512 * 1024 ** 2:
+                    raise ArchiveError("The archive is too large.")
+                _transfer(incoming, copy, size, cancel)
+                if incoming.read(1):
+                    raise ArchiveError("The selected archive changed during reading.")
+            copy.flush()
+            os.fsync(copy.fileno())
+        payload = work / "payload"
+        reply = _run("decrypt", keys=private, other=trusted, paths=[pinned, payload], cancel=cancel, progress=progress)
+        index = int(reply[-1].split("\t", 1)[1])
+        signer = fingerprint(trusted[index]) if index >= 0 else None
+        with payload.open("rb") as stream:
+            kind, _name, rows, packed = _manifest(stream, signer)
+            if packed or kind != "file":
+                raise ArchiveError("Shred verification applies to a single file archive.")
+            _restore_records(stream, rows, lambda _: _HashWriter(hasher), lambda _: None, cancel, close=False)
+        if payload.exists():
+            try:
+                size = payload.stat().st_size
+                with payload.open("r+b") as wipe:
+                    remaining = size
+                    while remaining:
+                        block = b"\0" * min(remaining, CHUNK)
+                        wipe.write(block)
+                        remaining -= len(block)
+                    wipe.flush()
+                    os.fsync(wipe.fileno())
+            except OSError:
+                pass
+            payload.unlink(missing_ok=True)
+    return hasher.digest()
 
 
 def verify(source, private, trusted, workdir, cancel=None, progress=None):

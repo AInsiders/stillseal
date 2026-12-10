@@ -28,6 +28,7 @@ SETTINGS = "settings"
 ACCENTS = ("blue", "green", "red", "purple", "pink", "orange", "yellow")
 DEFAULT_ACCENT = "blue"
 WIPE_PHRASE = "WIPE ME"
+VERSION = "0.2.4"
 
 
 class VaultError(ValueError):
@@ -301,7 +302,8 @@ class Vault:
                     "accent": DEFAULT_ACCENT if locked else accent_of(self._data),
                     "hardware": {"available": False, "enrolled": False,
                                  "reason": "Device-bound unlock is available in the Android build."},
-                    "version": "0.2.3"}
+                    "version": VERSION,
+                    "revision": None if locked or self._revision is None else self._revision.hex()}
 
     def _commit(self, data):
         encoded = _pack(self._header, data, self._master)
@@ -442,13 +444,29 @@ class Vault:
             data[SETTINGS] = {"accent": accent}
             self._commit(data)
 
-    def wipe(self, confirm):
+    def wipe(self, confirm, revision=None):
         if confirm != WIPE_PHRASE:
             raise VaultError("Type WIPE ME to wipe this vault.")
         with self._mutex:
             self.require()
+            expected = self._revision
+            if expected is None:
+                raise VaultError("Unlock your vault first.")
+            if revision is not None:
+                try:
+                    confirmed = bytes.fromhex(revision) if isinstance(revision, str) else bytes(revision)
+                except (TypeError, ValueError) as error:
+                    self.lock()
+                    raise VaultError("The vault changed in another session. Unlock it again.") from error
+                if confirmed != expected:
+                    self.lock()
+                    raise VaultError("The vault changed in another session. Unlock it again.")
             with _file_lock(self.guard):
                 if self.path.exists():
+                    current = hashlib.sha256(_read(self.path)).digest()
+                    if current != expected:
+                        self.lock()
+                        raise VaultError("The vault changed in another session. Unlock it again.")
                     self.path.unlink()
             self.lock()
 

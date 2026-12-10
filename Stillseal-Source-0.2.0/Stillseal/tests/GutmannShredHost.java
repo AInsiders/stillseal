@@ -29,8 +29,9 @@ public final class GutmannShredHost {
     byte[] original = new byte[8192];
     for (int i = 0; i < original.length; i++) original[i] = (byte) (i * 13);
     Files.write(source, original);
+    byte[] digest = GutmannShred.digestBytes(original);
     GutmannShred.FileId identity = new GutmannShred.FileId(source.toAbsolutePath().toString(), 0, 0,
-        Files.size(source), 1);
+        Files.size(source), 1, digest);
     GutmannShred.overwrite(source, identity, new AtomicBoolean(), null);
     need(!Files.exists(source), "source removed after shred");
 
@@ -52,7 +53,21 @@ public final class GutmannShredHost {
     need(Arrays.equals(Files.readAllBytes(source), "this is a different file".getBytes()), "replacement intact");
 
     Files.write(source, original);
-    identity = new GutmannShred.FileId(source.toAbsolutePath().toString(), 0, 0, Files.size(source), 1);
+    identity = new GutmannShred.FileId(source.toAbsolutePath().toString(), 0, 0, Files.size(source), 1, digest);
+    byte[] mutated = original.clone();
+    mutated[0] ^= (byte) 0xFF;
+    Files.write(source, mutated);
+    try {
+      GutmannShred.overwrite(source, identity, new AtomicBoolean(), null);
+      throw new AssertionError("mutated same-size file was shredded");
+    } catch (GutmannShred.Skip skip) {
+      need(skip.getMessage().toLowerCase().contains("replaced"), skip.getMessage());
+    }
+    need(Files.exists(source), "mutated source kept");
+    need(java.util.Arrays.equals(Files.readAllBytes(source), mutated), "mutated bytes intact");
+
+    Files.write(source, original);
+    identity = new GutmannShred.FileId(source.toAbsolutePath().toString(), 0, 0, Files.size(source), 1, digest);
     AtomicBoolean cancel = new AtomicBoolean();
     AtomicInteger seen = new AtomicInteger();
     try {

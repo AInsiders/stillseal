@@ -124,13 +124,39 @@ class ShredEncrypt(unittest.TestCase):
 
     def test_verify_failure_leaves_source(self):
         with mock.patch("stillseal.shred.classify_storage", return_value=None), mock.patch(
-            "stillseal.archive.verify", side_effect=archive.ArchiveError("Archive authentication failed.")
+            "stillseal.archive.file_payload_digest",
+            side_effect=archive.ArchiveError("Archive authentication failed."),
         ):
             result = self.encrypt(shredOriginal=True)
         self.assertTrue(self.source.exists())
         self.assertEqual(self.source.read_bytes(), self.original)
         self.assertFalse(result.get("shredded"))
         self.assertIn("verified", result["shredSkipped"].lower())
+        self.assertTrue(self.out.exists())
+
+    def test_source_bytes_change_skips_shred(self):
+        def classify_then_mutate(path):
+            target = Path(path)
+            data = bytearray(target.read_bytes())
+            data[0] ^= 0xFF
+            target.write_bytes(bytes(data))
+            return None
+
+        with mock.patch("stillseal.shred.classify_storage", side_effect=classify_then_mutate):
+            result = self.encrypt(shredOriginal=True)
+        self.assertTrue(self.source.exists())
+        self.assertNotEqual(self.source.read_bytes(), self.original)
+        self.assertFalse(result.get("shredded"))
+        self.assertIn("replaced", result["shredSkipped"].lower())
+        self.assertTrue(self.out.exists())
+
+    def test_payload_digest_mismatch_skips_shred(self):
+        with mock.patch("stillseal.archive.file_payload_digest", return_value=b"\x00" * 32):
+            result = self.encrypt(shredOriginal=True)
+        self.assertTrue(self.source.exists())
+        self.assertEqual(self.source.read_bytes(), self.original)
+        self.assertFalse(result.get("shredded"))
+        self.assertIn("match", result["shredSkipped"].lower())
         self.assertTrue(self.out.exists())
 
     def test_source_replacement_skips_shred(self):

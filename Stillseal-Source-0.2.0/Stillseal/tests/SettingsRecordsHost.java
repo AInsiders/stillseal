@@ -1,5 +1,7 @@
 package org.stillseal.app;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.json.JSONObject;
 
 /** Exercises SettingsRecords with disposable in-memory vault payloads. */
@@ -44,6 +46,22 @@ public final class SettingsRecordsHost {
       need(expected.getMessage().contains("WIPE ME"), "wipe phrase message");
     }
     SettingsRecords.requireWipe("WIPE ME");
+
+    Path vaultFile = Files.createTempFile("stillseal-wipe-", ".ssv");
+    Files.write(vaultFile, "vault-bytes".getBytes());
+    byte[] expected = SettingsRecords.digestVaultFile(vaultFile.toFile());
+    Files.write(vaultFile, "other-bytes".getBytes());
+    try {
+      SettingsRecords.removeVaultFile(vaultFile.toFile(), expected);
+      throw new AssertionError("mismatched vault wiped");
+    } catch (Exception mismatch) {
+      need(mismatch.getMessage().contains("changed"), mismatch.getMessage());
+    }
+    need(Files.exists(vaultFile), "mismatched vault file kept");
+    Files.write(vaultFile, "vault-bytes".getBytes());
+    SettingsRecords.removeVaultFile(vaultFile.toFile(), expected);
+    need(!Files.exists(vaultFile), "matching vault file removed");
+
     System.out.println("SettingsRecords host checks passed.");
   }
 }

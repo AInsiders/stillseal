@@ -6,11 +6,11 @@ StillSeal is an offline encryption and password-vault application for Windows, L
 
 Installers are published on the [Releases](https://github.com/AInsiders/stillseal/releases) page.
 
-- **Windows:** [StillSeal-Setup.exe](https://github.com/AInsiders/stillseal/releases/latest/download/StillSeal-Setup.exe)
-- **Android:** [StillSeal.apk](https://github.com/AInsiders/stillseal/releases/latest/download/StillSeal.apk) — uninstall **Stillseal Rebuilt** first. This build uses a new signer and package `org.stillseal.rebuilt`.
-- **Linux:** [Stillseal-Setup](https://github.com/AInsiders/stillseal/releases/latest/download/Stillseal-Setup) graphical installer and [Stillseal-Linux-0.2.3-x86_64.tar.xz](https://github.com/AInsiders/stillseal/releases/latest/download/Stillseal-Linux-0.2.3-x86_64.tar.xz). Needs glibc 2.39 or later and `libseccomp2`. Download both files into the same folder, then run `Stillseal-Setup`.
+- **Windows:** [stillseal_windows.exe](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_windows.exe)
+- **Android:** [stillseal_android.apk](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_android.apk) — package `org.stillseal.rebuilt`. Uninstall first only if a different signer is already installed; the build never uninstalls the app for you.
+- **Linux:** [stillseal_linux](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_linux) graphical installer and [stillseal_linux.tar.xz](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_linux.tar.xz). Needs glibc 2.39 or later and `libseccomp2`. Download both files into the same folder, then run `stillseal_linux`.
 
-Version 0.2.3 adds a Settings screen on Windows, Linux, and Android: choose an accent color (saved inside the encrypted key backup) and wipe the local vault after typing `WIPE ME`. Folder zip-then-encrypt, Gutmann shred-after-encrypt, and in-app progress bars remain from 0.2.2.
+Version 0.2.4 keeps the Settings screen (accent color and typed `WIPE ME` wipe of the local vault/database file) and fixes installer, wipe, shred, folder-zip staging, and Android Studio install safety. Folder zip-then-encrypt, Gutmann shred-after-encrypt, and in-app progress bars remain.
 
 ## Source
 

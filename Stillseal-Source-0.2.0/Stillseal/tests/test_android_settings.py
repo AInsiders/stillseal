@@ -80,6 +80,7 @@ class AndroidSettingsHost(unittest.TestCase):
         self.assertIn("settings: 'Settings'", text)
         self.assertIn("wipe-vault", text)
         self.assertIn("WIPE ME", text)
+        self.assertIn("local vault/database file", text)
         css = (HERE.parent / "ui" / "app.css").read_text(encoding="utf-8")
         self.assertIn(".accent-picker", css)
         mobile = (HERE.parent / "ui" / "mobile.css").read_text(encoding="utf-8")

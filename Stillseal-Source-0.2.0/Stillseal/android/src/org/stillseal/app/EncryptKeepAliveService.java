@@ -40,6 +40,11 @@ public final class EncryptKeepAliveService extends Service {
 
   @Override public IBinder onBind(Intent intent) { return null; }
 
+  @Override public void onCreate() {
+    super.onCreate();
+    FolderZip.cleanupAbandoned(getCacheDir());
+  }
+
   @Override public int onStartCommand(Intent intent, int flags, int startId) {
     String action = intent == null ? ACTION_START : intent.getAction();
     if (ACTION_STOP.equals(action)) {

@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import ctypes
 from ctypes import wintypes
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -78,6 +79,7 @@ class FileId:
     ino: int
     size: int
     nlink: int
+    digest: bytes = b""
 
 
 def supported_platform():
@@ -101,7 +103,19 @@ def gutmann_passes():
 
 
 def same_file(first, second):
-    return (first.dev, first.ino, first.size) == (second.dev, second.ino, second.size)
+    return (first.dev, first.ino, first.size, first.digest) == (
+        second.dev, second.ino, second.size, second.digest)
+
+
+def _hash_fd(fd):
+    hasher = hashlib.sha256()
+    os.lseek(fd, 0, os.SEEK_SET)
+    while True:
+        chunk = os.read(fd, CHUNK)
+        if not chunk:
+            break
+        hasher.update(chunk)
+    return hasher.digest()
 
 
 def capture(path):
@@ -111,7 +125,17 @@ def capture(path):
         os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
     )
     try:
-        return _identity(path, os.fstat(fd))
+        info = os.fstat(fd)
+        identity = _identity(path, info)
+        digest = _hash_fd(fd)
+        os.lseek(fd, 0, os.SEEK_SET)
+        again = os.fstat(fd)
+        if again.st_size != info.st_size or again.st_dev != info.st_dev or again.st_ino != info.st_ino:
+            raise ShredSkip("The original file changed or was replaced. It was not overwritten.")
+        return FileId(
+            path=identity.path, dev=identity.dev, ino=identity.ino, size=identity.size,
+            nlink=identity.nlink, digest=digest,
+        )
     finally:
         os.close(fd)
 
@@ -148,7 +172,18 @@ def overwrite(path, identity, cancel=None, progress=None):
     try:
         info = os.fstat(fd)
         current = _identity(path, info)
+        live_digest = _hash_fd(fd)
+        os.lseek(fd, 0, os.SEEK_SET)
+        after = os.fstat(fd)
+        if after.st_size != info.st_size or after.st_dev != info.st_dev or after.st_ino != info.st_ino:
+            raise ShredSkip("The original file changed or was replaced. It was not overwritten.")
+        current = FileId(
+            path=current.path, dev=current.dev, ino=current.ino, size=current.size,
+            nlink=current.nlink, digest=live_digest,
+        )
         if identity is not None and not same_file(identity, current):
+            raise ShredSkip("The original file changed or was replaced. It was not overwritten.")
+        if identity is not None and identity.digest and live_digest != identity.digest:
             raise ShredSkip("The original file changed or was replaced. It was not overwritten.")
         if current.nlink > 1:
             raise ShredSkip("The original file has multiple hard links. It was not overwritten.")

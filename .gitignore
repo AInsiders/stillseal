@@ -38,6 +38,11 @@ Stillseal-Android-0.2.0.apk
 Stillseal-Linux-*.tar.xz
 Stillseal-Linux-*.sha256
 Stillseal-Linux-*.BUILT-SHA256.txt
+stillseal_windows.exe
+stillseal_android.apk
+stillseal_linux
+stillseal_linux.tar.xz
+stillseal_*.sha256
 
 # Duplicate source dump
 Stillseal-Source-0.2.0.zip
