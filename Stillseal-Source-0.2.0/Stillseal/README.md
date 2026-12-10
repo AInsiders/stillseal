@@ -1,4 +1,4 @@
-# StillSeal 0.2.4
+# StillSeal 0.2.5
 
 StillSeal is an offline encryption and password-vault application for Windows, Linux and Android. This release reconstructs the app from the previously distributed Stillseal Android 0.1.3 package. It reuses the packaged dark interface and the supplied native engine source and rebuilds the desktop integration.
 

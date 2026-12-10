@@ -379,7 +379,7 @@ replace(bridge, """    :cond_6
 
     :password_delivered
     .line 527""")
-bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.4"'))
+bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.5"'))
 manifest = target / "AndroidManifest.xml"
 replace(manifest, 'package="org.stillseal.app"', f'package="{package_id}"')
 replace(manifest, 'android:icon="@mipmap/ic_launcher"',
@@ -400,7 +400,7 @@ replace(
     '        <service android:exported="false" android:isolatedProcess="true" android:name="org.stillseal.app.IsolatedReader" android:process=":archive_reader" android:stopWithTask="true"/>\n'
     '        <service android:exported="false" android:foregroundServiceType="dataSync" android:name="org.stillseal.app.EncryptKeepAliveService" android:stopWithTask="false"/>',
 )
-replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 4\n  versionName: 0.2.4")
+replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 5\n  versionName: 0.2.5")
 replace(target / "res/values/strings.xml", ">Stillseal</string>", ">StillSeal</string>")
 ops = target / "smali/org/stillseal/app/ArchiveOps.smali"
 replace(ops, ".method private static read(", ".method static read(")
@@ -938,7 +938,79 @@ replace(
     invoke-static {v1, v0, v6}, Lorg/stillseal/app/FolderZip;->prepare(Landroid/content/Context;Lorg/stillseal/app/Payload;Ljava/util/concurrent/atomic/AtomicBoolean;)V
 
     .line 220
-    invoke-virtual {v0}, Lorg/stillseal/app/Payload;->manifest()[B""",
+    invoke-virtual {v0}, Lorg/stillseal/app/Payload;->manifest()[B"""
+)
+# After manifest() is patched, insert ensurePack on the following move-result in ArchiveOps.
+replace(
+    ops,
+    """    invoke-virtual {v0}, Lorg/stillseal/app/Payload;->manifest()[B
+
+    move-result-object v4
+
+    .line 221
+    invoke-virtual {v0, v4}, Lorg/stillseal/app/Payload;->wireSize([B)J""",
+    """    invoke-virtual {v0}, Lorg/stillseal/app/Payload;->manifest()[B
+
+    move-result-object v4
+
+    invoke-static {v0, v4}, Lorg/stillseal/app/FolderZip;->ensurePack(Lorg/stillseal/app/Payload;[B)[B
+
+    move-result-object v4
+
+    .line 221
+    invoke-virtual {v0, v4}, Lorg/stillseal/app/Payload;->wireSize([B)J""",
+)
+replace(
+    payload,
+    "invoke-static {v3}, Lorg/stillseal/app/Payload;->parse([B)Lorg/stillseal/app/Payload;",
+    "invoke-static {v3}, Lorg/stillseal/app/FolderZip;->parseManifest([B)Lorg/stillseal/app/Payload;",
+)
+replace(
+    payload,
+    """    iget-boolean v6, v3, Lorg/stillseal/app/Payload;->packed:Z
+
+    if-eqz v6, :legacy_read""",
+    """    invoke-static {v1, v3}, Lorg/stillseal/app/FolderZip;->shouldUnpack(Ljava/io/DataInputStream;Lorg/stillseal/app/Payload;)Z
+
+    move-result v6
+
+    if-eqz v6, :legacy_read""",
+)
+replace(
+    target / "smali/org/stillseal/app/FilesAPI.smali",
+    'const-string p1, "In the picker, open Internal storage or your SD card, then choose the item inside a folder."',
+    'const-string p1, "In the picker, open Internal storage or your SD card. Select a file from inside a folder, or tap Use this folder to choose the folder itself (nested folders are included)."',
+)
+replace(
+    payload,
+    """    .line 389
+    const-string v6, "stillseal.json"
+
+    invoke-static {v6, v7, v8}, Lorg/stillseal/app/Payload;->header(Ljava/lang/String;J)[B
+
+    move-result-object v6
+
+    invoke-static {v3, v6}, Ljava/util/Arrays;->equals([B[B)Z
+
+    move-result v3
+
+    if-eqz v3, :cond_9""",
+    """    .line 389
+    invoke-static {v3}, Lorg/stillseal/app/FolderZip;->jsonRecord([B)Z
+
+    move-result v3
+
+    if-eqz v3, :cond_9""",
+)
+replace(
+    bridge,
+    'const-string p4, "Choose the folder using the Android folder picker."',
+    'const-string p4, "Choose the folder itself using the Android folder picker. Nested folders are included."',
+)
+replace(
+    bridge,
+    'const-string p4, "Confirm the folder to grant access to its contents."',
+    'const-string p4, "Tap Use this folder to select this folder, including nested folders."',
 )
 replace(
     bridge,

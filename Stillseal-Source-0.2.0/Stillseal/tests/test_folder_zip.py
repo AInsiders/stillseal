@@ -1,4 +1,6 @@
 """Folder zip packing, extraction safety, and chosen-path round-trip."""
+import io
+import json
 import os
 from pathlib import Path
 import stat
@@ -110,6 +112,37 @@ class FolderZipHelpers(unittest.TestCase):
             self.assertEqual((dest / "notes.txt").read_bytes(), b"hi")
             self.assertTrue((dest / "empty").is_dir())
 
+    def test_extra_parent_directory_zip_entries_are_accepted(self):
+        with tempfile.TemporaryDirectory(prefix="stillseal-extra-dir-") as raw:
+            root = Path(raw)
+            zpath = root / "nested.zip"
+            with zipfile.ZipFile(zpath, "w") as zf:
+                zf.writestr("docs/", b"")
+                zf.writestr("docs/deep/", b"")
+                zf.writestr("docs/deep/leaf.bin", b"xy")
+            dest = root / "out"
+            dest.mkdir()
+            archive._extract_folder_zip(
+                zpath,
+                dest,
+                [("docs/deep", "d", 0), ("docs/deep/leaf.bin", "f", 2)],
+                {"docs/deep": Path("docs") / "deep", "docs/deep/leaf.bin": Path("docs") / "deep" / "leaf.bin"},
+                None,
+            )
+            self.assertEqual((dest / "docs" / "deep" / "leaf.bin").read_bytes(), b"xy")
+
+    def test_manifest_accepts_header_with_different_mtime(self):
+        body = json.dumps(
+            {"version": 1, "kind": "file", "name": "a.txt", "signedBy": None,
+             "entries": [["", "f", 1]]},
+            ensure_ascii=True, separators=(",", ":")).encode("ascii")
+        head = bytearray(archive._header("stillseal.json", len(body)))
+        head[136:147] = b"00000000001"
+        stream = io.BytesIO(bytes(head) + body + archive._padding(len(body)))
+        kind, name, rows, packed = archive._manifest(stream, None)
+        self.assertEqual((kind, name, packed), ("file", "a.txt", False))
+        self.assertEqual(rows, [["", "f", 1]])
+
 
 class FolderZipRoundTrip(unittest.TestCase):
     def setUp(self):
@@ -193,6 +226,52 @@ class FolderZipRoundTrip(unittest.TestCase):
         archive.cleanup_abandoned(self.root / "vault")
         self.assertFalse(junk.exists())
         self.assertFalse(leftover.exists())
+
+    def test_three_level_nested_folder_round_trip(self):
+        source = self.root / "Outer"
+        leaf = source / "mid" / "inner"
+        leaf.mkdir(parents=True)
+        (leaf / "note.txt").write_bytes(b"nested-ok")
+        (source / "mid" / "empty").mkdir()
+        sealed = self.root / "nested.mla"
+        self.service.run("encrypt", {"mode": "folder", "recipientIds": [self.recipient]},
+                         {"source": source, "out": sealed})
+        destination = self.root / "nested-out"
+        destination.mkdir()
+        result = self.service.run("decrypt", {"mode": "file", "privateKeyId": self.recipient},
+                                  {"source": sealed, "out": destination})
+        recovered = Path(result["path"])
+        self.assertEqual((recovered / "mid" / "inner" / "note.txt").read_bytes(), b"nested-ok")
+        self.assertTrue((recovered / "mid" / "empty").is_dir())
+
+    def test_zip_payload_without_pack_field_still_decrypts(self):
+        source = self.root / "BareTree"
+        nested = source / "a" / "b"
+        nested.mkdir(parents=True)
+        (nested / "c.txt").write_bytes(b"deep")
+        name, rows = archive._items("folder", source, None)
+        manifest = json.dumps(
+            {"version": 1, "kind": "folder", "name": name, "signedBy": None,
+             "entries": [r[:3] for r in rows]},
+            ensure_ascii=True, separators=(",", ":")).encode("ascii")
+        public = self.service.vault.public(self.recipient)
+        sealed = self.root / "no-pack.mla"
+        zip_stream = tempfile.SpooledTemporaryFile(max_size=1024 * 1024)
+        try:
+            zip_size = archive._write_folder_zip(rows, zip_stream, None)
+            feed = archive._zip_feed(zip_stream, zip_size, manifest, None, None)
+            with tempfile.TemporaryDirectory(prefix=".stillseal-", dir=sealed.parent) as temporary:
+                stage = Path(temporary) / "archive"
+                archive._run("encrypt", keys=[public], paths=(stage,), feed=feed)
+                archive.publish(stage, sealed)
+        finally:
+            zip_stream.close()
+        destination = self.root / "no-pack-out"
+        destination.mkdir()
+        result = self.service.run("decrypt", {"mode": "file", "privateKeyId": self.recipient},
+                                  {"source": sealed, "out": destination})
+        recovered = Path(result["path"])
+        self.assertEqual((recovered / "a" / "b" / "c.txt").read_bytes(), b"deep")
 
 
 if __name__ == "__main__":

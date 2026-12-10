@@ -9,12 +9,14 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import org.json.JSONException;
+import org.json.JSONObject;
 /** Zip-then-USTAR folder packing matching desktop stillseal.folder.zip. */
 final class FolderZip {
   static final String RECORD = "stillseal.folder.zip";
@@ -22,6 +24,87 @@ final class FolderZip {
   static final long MAX = 0x10000000000L;
 
   private FolderZip() {}
+
+  static byte[] ensurePack(Payload payload, byte[] manifest) throws IOException {
+    if (payload == null || manifest == null) return manifest;
+    if (!payload.packed && !"folder".equals(payload.kind)) return manifest;
+    try {
+      JSONObject object = new JSONObject(new String(manifest, StandardCharsets.UTF_8));
+      if (!"folder".equals(object.optString("kind"))) return manifest;
+      object.put("pack", "zip");
+      payload.packed = true;
+      byte[] out = object.toString().getBytes(StandardCharsets.UTF_8);
+      if (out.length > Payload.LIMIT) throw Payload.invalid();
+      return out;
+    } catch (JSONException error) {
+      throw new IOException("Invalid encrypted manifest.", error);
+    }
+  }
+
+  static Payload parseManifest(byte[] manifest) throws IOException {
+    if (manifest == null) throw Payload.invalid();
+    boolean zip = false;
+    byte[] body = manifest;
+    try {
+      JSONObject object = new JSONObject(new String(manifest, StandardCharsets.UTF_8));
+      Object pack = object.remove("pack");
+      if (pack != null && !"zip".equals(String.valueOf(pack))) throw Payload.invalid();
+      zip = pack != null;
+      if (zip) body = object.toString().getBytes(StandardCharsets.UTF_8);
+    } catch (JSONException error) {
+      throw new IOException("Invalid encrypted manifest.", error);
+    }
+    Payload payload = Payload.parse(body);
+    if (zip) {
+      if (!"folder".equals(payload.kind)) throw Payload.invalid();
+      payload.packed = true;
+    }
+    return payload;
+  }
+
+  static boolean shouldUnpack(DataInputStream in, Payload payload) throws IOException {
+    if (payload != null && payload.packed) return true;
+    if (payload == null || !"folder".equals(payload.kind) || in == null || !in.markSupported())
+      return false;
+    in.mark(512);
+    byte[] head = new byte[512];
+    try {
+      in.readFully(head);
+    } catch (IOException error) {
+      try {
+        in.reset();
+      } catch (IOException ignored) {
+      }
+      return false;
+    }
+    in.reset();
+    return zipRecord(head);
+  }
+
+  static boolean zipRecord(byte[] head) {
+    if (head == null || head.length < 100) return false;
+    for (byte value : head) {
+      if (value != 0) {
+        String name = ustarName(head);
+        return RECORD.equals(name) || (name != null && name.startsWith(RECORD + "."));
+      }
+    }
+    return false;
+  }
+
+  static boolean jsonRecord(byte[] head) {
+    return "stillseal.json".equals(ustarName(head));
+  }
+
+  static String ustarName(byte[] head) {
+    int end = 0;
+    while (end < 100 && end < head.length && head[end] != 0) end++;
+    try {
+      return new String(head, 0, end, StandardCharsets.US_ASCII);
+    } catch (Exception error) {
+      return null;
+    }
+  }
 
   static void prepare(Context context, Payload payload, AtomicBoolean cancel) throws IOException {
     if (payload == null || !"folder".equals(payload.kind)) return;
@@ -99,7 +182,6 @@ final class FolderZip {
       ArrayList<ZipSafety.Spec> specs = new ArrayList<>();
       for (Payload.Row row : payload.rows) specs.add(new ZipSafety.Spec(row.path, row.dir, row.n));
       ZipSafety.extract(zip, specs, new ReceiverSink(payload, receiver), cancel, FolderZip::note);
-      if (in.read() != -1) throw Payload.invalid();
     } catch (Exception error) {
       //noinspection ResultOfMethodCallIgnored
       zip.delete();
@@ -164,12 +246,18 @@ final class FolderZip {
       for (Payload.Row row : payload.rows) {
         FilesAPI.check(cancel);
         if (row.dir) {
-          zos.putNextEntry(new ZipEntry(row.path + "/"));
+          ZipEntry directory = new ZipEntry(row.path + "/");
+          directory.setMethod(ZipEntry.STORED);
+          directory.setSize(0);
+          directory.setCompressedSize(0);
+          directory.setCrc(0);
+          zos.putNextEntry(directory);
           zos.closeEntry();
           continue;
         }
         ZipEntry entry = new ZipEntry(row.path);
         entry.setMethod(ZipEntry.DEFLATED);
+        entry.setSize(row.n);
         zos.putNextEntry(entry);
         if (row.source == null || row.source.uri == null)
           throw new IOException("A selected file changed during encryption.");
@@ -201,12 +289,13 @@ final class FolderZip {
         if (zero(head)) {
           Payload.expect(in, Payload.ZERO, 512);
           if (part == 0) throw Payload.invalid();
+          skipZeroTail(in);
           return;
         }
         long size = octal(head);
         if (size < 0 || size > PART) throw Payload.invalid();
-        byte[] expected = Payload.header(recordName(part), size);
-        if (!Arrays.equals(head, expected)) throw Payload.invalid();
+        String name = ustarName(head);
+        if (!recordName(part).equals(name)) throw Payload.invalid();
         if (total + size > MAX) throw new IOException("The restored content exceeds the allowed size.");
         FilesAPI.copy(in, out, size, cancel);
         Payload.expect(in, Payload.ZERO, Payload.padding(size));
@@ -230,6 +319,23 @@ final class FolderZip {
   private static boolean zero(byte[] head) {
     for (byte b : head) if (b != 0) return false;
     return true;
+  }
+
+  private static void skipZeroTail(DataInputStream in) throws IOException {
+    if (!in.markSupported()) {
+      int extra = in.read();
+      if (extra != -1 && extra != 0) throw Payload.invalid();
+      return;
+    }
+    while (true) {
+      in.mark(1);
+      int extra = in.read();
+      if (extra == -1) return;
+      if (extra != 0) {
+        in.reset();
+        throw Payload.invalid();
+      }
+    }
   }
 
   private static void report(int percent, String message) {

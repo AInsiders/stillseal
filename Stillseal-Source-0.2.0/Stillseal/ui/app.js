@@ -361,7 +361,12 @@
       esc(
         d.input
           ? d.input.name
-          : 'Choose ' + (label === 'archive' ? 'an archive' : 'a ' + label),
+          : 'Choose ' +
+            (label === 'archive'
+              ? 'an archive'
+              : label === 'folder'
+                ? 'the folder itself'
+                : 'a ' + label),
       ) +
       '</b><small>' +
       esc(
@@ -370,7 +375,11 @@
               .filter(Boolean)
               .join(' · ')
           : 'or drop ' +
-              (label === 'archive' ? 'an .mla archive' : 'a ' + label) +
+              (label === 'archive'
+                ? 'an .mla archive'
+                : label === 'folder'
+                  ? 'the folder (subfolders are included)'
+                  : 'a ' + label) +
               ' here',
       ) +
       '</small></button>'

@@ -108,8 +108,8 @@ android {
         applicationId = "org.stillseal.rebuilt"
         minSdk = 30
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.2.4"
+        versionCode = 5
+        versionName = "0.2.5"
     }
     signingConfigs {
         named("debug") {

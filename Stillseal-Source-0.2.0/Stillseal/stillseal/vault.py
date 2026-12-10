@@ -28,7 +28,7 @@ SETTINGS = "settings"
 ACCENTS = ("blue", "green", "red", "purple", "pink", "orange", "yellow")
 DEFAULT_ACCENT = "blue"
 WIPE_PHRASE = "WIPE ME"
-VERSION = "0.2.4"
+VERSION = "0.2.5"
 
 
 class VaultError(ValueError):

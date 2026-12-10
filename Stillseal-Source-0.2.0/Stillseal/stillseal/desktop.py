@@ -346,7 +346,13 @@ class Bridge(QObject):
             claimed = self.busy = True
             epoch = self.epoch
             if op == "pickInput":
-                value = self._pick("Choose input", directory=data.get("mode") == "folder")
+                folder = data.get("mode") == "folder"
+                title = (
+                    "Choose the folder itself to encrypt (subfolders are included)"
+                    if folder
+                    else "Choose input"
+                )
+                value = self._pick(title, directory=folder)
                 result = self._register(value) if value and epoch == self.epoch else None
                 self.busy = False
                 self.reply.emit(ident, True, _json(result))

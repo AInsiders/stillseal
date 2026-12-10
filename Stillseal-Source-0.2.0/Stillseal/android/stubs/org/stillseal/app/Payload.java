@@ -18,6 +18,9 @@ final class Payload {
   ArrayList<Row> rows = new ArrayList<>();
   static final OutputStream DISCARD = null;
   static final byte[] ZERO = new byte[512];
+  static final int LIMIT = 0x800000;
+
+  static Payload parse(byte[] json) { return new Payload(); }
 
   static final class Row {
     String path;

@@ -70,6 +70,14 @@ class AndroidFolderZipHost(unittest.TestCase):
         self.assertIn("Zipping folder…", text)
         self.assertIn("Decrypting…", text)
         self.assertIn("job.percent = null", text)
+        self.assertIn("the folder itself", text)
+        desktop = (HERE.parent / "stillseal" / "desktop.py").read_text(encoding="utf-8")
+        self.assertIn("Choose the folder itself to encrypt", desktop)
+        patches = (HERE.parent / "android" / "apply_patches.py").read_text(encoding="utf-8")
+        self.assertIn("choose the folder itself", patches)
+        self.assertIn("FolderZip;->jsonRecord", patches)
+        self.assertIn("FolderZip;->parseManifest", patches)
+        self.assertIn("FolderZip;->shouldUnpack", patches)
 
 
 if __name__ == "__main__":

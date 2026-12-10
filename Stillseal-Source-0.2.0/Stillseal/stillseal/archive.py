@@ -371,7 +371,44 @@ def _header(name, size):
     entry = tarfile.TarInfo(name)
     entry.size = size
     entry.mode = 0o600
+    entry.mtime = 0
     return entry.tobuf(format=tarfile.USTAR_FORMAT)
+
+
+def _ustar_name(head):
+    if not isinstance(head, (bytes, bytearray)) or len(head) != 512:
+        raise ArchiveError("Invalid archive data record.")
+    raw = bytes(head[:100]).split(b"\0", 1)[0]
+    try:
+        return raw.decode("ascii")
+    except UnicodeDecodeError as error:
+        raise ArchiveError("Invalid archive data record.") from error
+
+
+def _ustar_size(head):
+    try:
+        return int(head[124:135], 8)
+    except (TypeError, ValueError) as error:
+        raise ArchiveError("Invalid archive data record.") from error
+
+
+def _looks_folder_zip(head):
+    if not head or head == b"\0" * 512:
+        return False
+    try:
+        name = _ustar_name(head)
+    except ArchiveError:
+        return False
+    return name == FOLDER_ZIP or name.startswith(FOLDER_ZIP + ".")
+
+
+def _detect_packed(stream, kind, packed):
+    if packed or kind != "folder":
+        return packed
+    pos = stream.tell()
+    peek = stream.read(512)
+    stream.seek(pos)
+    return _looks_folder_zip(peek)
 
 
 def _parts(length):
@@ -444,14 +481,17 @@ def _safe_zip_member(filename):
 
 
 def _zip_forbidden(info):
-    if info.flag_bits & 0x1 or info.compress_type not in _ZIP_OK:
+    if info.flag_bits & 0x1:
+        return True
+    is_dir = info.filename.endswith("/") or bool(info.external_attr & 0x10)
+    if info.compress_type not in _ZIP_OK and not is_dir:
         return True
     mode = info.external_attr >> 16
     if not mode:
         return False
     if stat.S_ISLNK(mode) or stat.S_ISFIFO(mode) or stat.S_ISCHR(mode) or stat.S_ISBLK(mode) or stat.S_ISSOCK(mode):
         return True
-    return stat.S_ISDIR(mode) and not info.filename.endswith("/")
+    return stat.S_ISDIR(mode) and not is_dir
 
 
 def _write_folder_zip(rows, zip_file, cancel, progress=None):
@@ -515,23 +555,33 @@ def _zip_feed(zip_stream, zip_size, manifest, cancel, progress):
     return feed
 
 
+def _skip_zero_tail(stream):
+    while True:
+        extra = stream.read(CHUNK)
+        if not extra:
+            return
+        if extra.rstrip(b"\0"):
+            raise ArchiveError("Invalid archive termination.")
+
+
 def _restore_zip_payload(stream, target, cancel):
     part = 0
     total = 0
     while True:
         head = stream.read(512)
         if head == b"\0" * 512:
-            if stream.read(512) != b"\0" * 512 or stream.read(1):
+            rest = stream.read(512)
+            if rest not in (b"", b"\0" * 512):
                 raise ArchiveError("Invalid archive termination.")
             if part == 0:
                 raise ArchiveError("Invalid archive data record.")
+            _skip_zero_tail(stream)
             return
-        try:
-            size = int(head[124:135], 8)
-        except ValueError as error:
-            raise ArchiveError("Invalid archive data record.") from error
+        if len(head) != 512:
+            raise ArchiveError("Invalid archive data record.")
+        size = _ustar_size(head)
         record = FOLDER_ZIP + (f".{part}" if part else "")
-        if not 0 <= size <= PART or head != _header(record, size):
+        if not 0 <= size <= PART or _ustar_name(head) != record:
             raise ArchiveError("Invalid archive data record.")
         if total + size > MAX_FILE:
             raise ArchiveError("The restored content exceeds the allowed size.")
@@ -554,11 +604,25 @@ def _extract_folder_zip(zip_path, root, rows, mapped, cancel, progress=None):
                 raise ArchiveError("The folder zip contains an unsupported entry.")
             parts, is_dir = _safe_zip_member(info.filename)
             path = "/".join(parts)
-            if path in members or (is_dir and info.file_size):
+            if is_dir and info.file_size:
                 raise ArchiveError("The folder zip contains an unsafe path.")
+            prior = members.get(path)
+            if prior and not prior[1]:
+                raise ArchiveError("The folder zip contains an unsafe path.")
+            if prior and is_dir:
+                continue
             members[path] = (info, is_dir)
         expected = {path: mode for path, mode, _ in rows}
-        if set(members) != set(expected):
+        missing = set(expected) - set(members)
+        extra_files = {path for path, (_, is_dir) in members.items() if not is_dir} - {
+            path for path, mode, _ in rows if mode == "f"
+        }
+        extra_dirs = {path for path, (_, is_dir) in members.items() if is_dir} - {
+            path for path, mode, _ in rows if mode == "d"
+        }
+        if missing or extra_files or any(
+                not any(item == path or item.startswith(path + "/") for item in expected)
+                for path in extra_dirs):
             raise ArchiveError("The folder zip does not match the archive manifest.")
         goal = len(rows) or 1
         done = 0
@@ -578,10 +642,11 @@ def _extract_folder_zip(zip_path, root, rows, mapped, cancel, progress=None):
             except ValueError as error:
                 raise ArchiveError("The folder zip contains an unsafe path.") from error
             if mode == "d":
-                target.mkdir(mode=0o700)
+                target.mkdir(mode=0o700, parents=True, exist_ok=True)
             else:
                 if info.file_size != size:
                     raise ArchiveError("The folder zip does not match the archive manifest.")
+                target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 with zf.open(info, "r") as src, target.open("xb") as dest:
                     _transfer(src, dest, size, cancel)
                     if src.read(1):
@@ -639,10 +704,11 @@ def encrypt(kind, source, destination, recipients, signer, cancel=None, progress
 def _manifest(stream, signer):
     head = stream.read(512)
     try:
-        size = int(head[124:135], 8)
-    except ValueError as error:
+        size = _ustar_size(head)
+        record = _ustar_name(head)
+    except ArchiveError as error:
         raise ArchiveError("Invalid archive manifest header.") from error
-    if not 1 <= size <= MAX_MANIFEST or head != _header("stillseal.json", size):
+    if not 1 <= size <= MAX_MANIFEST or record != "stillseal.json":
         raise ArchiveError("Invalid archive manifest header.")
     data = stream.read(size)
     if stream.read(-size % 512) != _padding(size):
@@ -770,6 +836,7 @@ def decrypt(source, output, private, trusted, workdir, cancel=None, progress=Non
         signer = fingerprint(trusted[index]) if index >= 0 else None
         with payload.open("rb") as stream:
             kind, name, rows, packed = _manifest(stream, signer)
+            packed = _detect_packed(stream, kind, packed)
             if kind == "text":
                 text_file = io.BytesIO()
                 _restore_records(stream, rows, lambda _: text_file, lambda _: None, cancel, close=False)
@@ -884,6 +951,7 @@ def _verify_via_decrypt(source, private, trusted, workdir, cancel, progress):
         signer = fingerprint(trusted[index]) if index >= 0 else None
         with payload.open("rb") as stream:
             _kind, _name, rows, packed = _manifest(stream, signer)
+            packed = _detect_packed(stream, _kind, packed)
             if packed:
                 _restore_zip_payload(stream, _Discard(), cancel)
             else:

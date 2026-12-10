@@ -71,35 +71,52 @@ final class ZipSafety {
       throw new IOException("The folder zip is invalid.", error);
     }
     try {
-      Map<String, ZipEntry> members = new HashMap<>();
+        Map<String, ZipEntry> members = new HashMap<>();
       Enumeration<? extends ZipEntry> entries = zip.entries();
       while (entries.hasMoreElements()) {
         ZipEntry info = entries.nextElement();
         if (forbidden(info)) throw new IOException("The folder zip contains an unsupported entry.");
         String[] pieces = parts(info.getName());
-        boolean dir = directoryName(info.getName());
+        boolean dir = directoryName(info.getName()) || info.isDirectory();
         String path = String.join("/", pieces);
-        if (members.containsKey(path) || (dir && info.getSize() > 0))
+        if (dir && info.getSize() > 0) throw unsafe();
+        ZipEntry prior = members.get(path);
+        if (prior != null && !directoryName(prior.getName()) && !prior.isDirectory())
           throw unsafe();
+        if (prior != null && dir) continue;
         members.put(path, info);
       }
-      Set<String> names = new HashSet<>();
+      Set<String> expectedNames = new HashSet<>();
+      Set<String> expectedFiles = new HashSet<>();
+      Set<String> expectedDirs = new HashSet<>();
       for (Spec spec : expected) {
-        if (!names.add(spec.path) || !members.containsKey(spec.path)) mismatch();
+        if (!expectedNames.add(spec.path) || !members.containsKey(spec.path)) mismatch();
+        if (spec.dir) expectedDirs.add(spec.path);
+        else expectedFiles.add(spec.path);
       }
-      if (members.size() != names.size()) mismatch();
+      for (Map.Entry<String, ZipEntry> item : members.entrySet()) {
+        String path = item.getKey();
+        boolean dir = directoryName(item.getValue().getName()) || item.getValue().isDirectory();
+        if (!dir) {
+          if (!expectedFiles.contains(path)) mismatch();
+          continue;
+        }
+        if (expectedDirs.contains(path) || prefixOf(path, expectedNames)) continue;
+        mismatch();
+      }
       int total = Math.max(1, expected.size());
       int done = 0;
       note(progress, 0, total, "Unzipping folder…");
       for (Spec spec : expected) {
         check(cancel);
         ZipEntry info = members.get(spec.path);
-        boolean dir = directoryName(info.getName());
+        boolean dir = directoryName(info.getName()) || info.isDirectory();
         if (spec.dir != dir) mismatch();
         if (spec.dir) {
           sink.directory(spec.path);
         } else {
-          if (info.getSize() != spec.size) mismatch();
+          long size = info.getSize();
+          if (size >= 0 && size != spec.size) mismatch();
           OutputStream out = sink.file(spec.path, spec.size);
           try (InputStream in = zip.getInputStream(info)) {
             copy(in, out, spec.size, cancel);
@@ -119,7 +136,16 @@ final class ZipSafety {
 
   static boolean forbidden(ZipEntry info) {
     int method = info.getMethod();
+    boolean dir = directoryName(info.getName()) || info.isDirectory();
+    if (dir) return false;
     return method != ZipEntry.STORED && method != ZipEntry.DEFLATED;
+  }
+
+  static boolean prefixOf(String path, Set<String> names) {
+    for (String name : names) {
+      if (name.equals(path) || name.startsWith(path + "/")) return true;
+    }
+    return false;
   }
 
   static void copy(InputStream in, OutputStream out, long length, AtomicBoolean cancel)

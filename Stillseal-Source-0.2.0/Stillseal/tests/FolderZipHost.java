@@ -77,6 +77,25 @@ public final class FolderZipHost {
     ZipSafety.extract(good.toFile(), rows, new FileSink(dest), null, null);
     if (!Files.isDirectory(dest.resolve("empty"))) throw new AssertionError("empty dir");
     if (!"hi".equals(Files.readString(dest.resolve("notes.txt")))) throw new AssertionError("file");
+
+    Path nested = work.resolve("nested.zip");
+    try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(nested.toFile()))) {
+      zos.putNextEntry(new ZipEntry("docs/"));
+      zos.closeEntry();
+      zos.putNextEntry(new ZipEntry("docs/deep/"));
+      zos.closeEntry();
+      zos.putNextEntry(new ZipEntry("docs/deep/leaf.bin"));
+      zos.write("xy".getBytes());
+      zos.closeEntry();
+    }
+    Path nestedOut = work.resolve("nested-out");
+    Files.createDirectories(nestedOut);
+    List<ZipSafety.Spec> nestedRows = new ArrayList<>();
+    nestedRows.add(new ZipSafety.Spec("docs/deep", true, 0));
+    nestedRows.add(new ZipSafety.Spec("docs/deep/leaf.bin", false, 2));
+    ZipSafety.extract(nested.toFile(), nestedRows, new FileSink(nestedOut), null, null);
+    if (!"xy".equals(Files.readString(nestedOut.resolve("docs/deep/leaf.bin"))))
+      throw new AssertionError("nested file");
   }
 
   private static final class FileSink implements ZipSafety.Sink {
