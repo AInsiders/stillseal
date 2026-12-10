@@ -4,6 +4,13 @@
 *.keystore
 *.pass
 
+# Android Studio / Gradle (machine-specific)
+.idea/
+*.iml
+.gradle/
+local.properties
+**/build/
+
 # Python
 __pycache__/
 *.py[cod]
