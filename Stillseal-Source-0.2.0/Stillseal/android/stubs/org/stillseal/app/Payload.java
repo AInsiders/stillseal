@@ -1,10 +1,13 @@
 package org.stillseal.app;
 
+import android.content.Context;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Compiler view of the recovered Payload class. Excluded from the rebuilt DEX. */
 final class Payload {
@@ -21,6 +24,8 @@ final class Payload {
   static final int LIMIT = 0x800000;
 
   static Payload parse(byte[] json) { return new Payload(); }
+  static Payload read(InputStream in, long size, Receiver to, AtomicBoolean cancel, Context c)
+      throws IOException { return null; }
 
   static final class Row {
     String path;

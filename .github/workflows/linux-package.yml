@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - linux-package-0.2.5
+      - linux-package-0.2.6
 
 permissions:
   contents: read
@@ -89,7 +89,7 @@ jobs:
           python3 -m venv /tmp/stillseal-venv
           /tmp/stillseal-venv/bin/pip install -r "$SRC/requirements.txt" pyinstaller
           cd "$SRC"
-          /tmp/stillseal-venv/bin/python -m unittest tests.test_release tests.test_records tests.test_shred tests.test_settings tests.test_folder_zip tests.test_linux_setup tests.test_gradle_install
+          /tmp/stillseal-venv/bin/python -m unittest tests.test_release tests.test_shred tests.test_settings tests.test_folder_zip tests.test_linux_setup tests.test_gradle_install
           /tmp/stillseal-venv/bin/python "$SRC/tools/build_linux.py" "$OUT"
           /tmp/stillseal-venv/bin/python "$SRC/tools/verify_linux_bundle.py" "$OUT" "$SRC/ui/app.js"
           sha256sum "$OUT" | tee "$SUM"
@@ -106,7 +106,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: stillseal-linux-0.2.5
+          name: stillseal-linux-0.2.6
           if-no-files-found: error
           path: |
             dist/stillseal_linux.tar.xz

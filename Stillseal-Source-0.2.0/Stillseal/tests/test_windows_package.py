@@ -7,7 +7,7 @@ import unittest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "tools" / "windows"))
-from package import IGNORE  # noqa: E402
+from package import IGNORE, replace_tree  # noqa: E402
 
 
 class WindowsPackageIgnore(unittest.TestCase):
@@ -30,3 +30,19 @@ class WindowsPackageIgnore(unittest.TestCase):
             self.assertFalse(any("SignalSpy" in name for name in copied))
             self.assertFalse(any("QtTest" in name for name in copied))
             self.assertFalse(any("qmltooling" in name for name in copied))
+
+    def test_stale_password_manager_files_are_replaced(self):
+        with tempfile.TemporaryDirectory(prefix="stillseal-win-replace-") as raw:
+            src = Path(raw) / "src"
+            dest = Path(raw) / "dest"
+            src.mkdir()
+            dest.mkdir()
+            (src / "app.js").write_text("current", encoding="utf-8")
+            (dest / "passwords.js").parent.mkdir(parents=True, exist_ok=True)
+            (dest / "passwords.js").write_text("old-manager", encoding="utf-8")
+            (dest / "password-generator.js").write_text("old-generator", encoding="utf-8")
+            (dest / "app.js").write_text("stale", encoding="utf-8")
+            replace_tree(src, dest)
+            copied = {path.name for path in dest.rglob("*") if path.is_file()}
+            self.assertEqual(copied, {"app.js"})
+            self.assertEqual((dest / "app.js").read_text(encoding="utf-8"), "current")

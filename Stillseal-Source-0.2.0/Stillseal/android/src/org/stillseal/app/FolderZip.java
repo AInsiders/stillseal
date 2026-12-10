@@ -1,6 +1,7 @@
 package org.stillseal.app;
 
 import android.content.Context;
+import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import java.io.DataInputStream;
 import java.io.File;
@@ -11,6 +12,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
@@ -106,23 +108,25 @@ final class FolderZip {
     }
   }
 
-  static void prepare(Context context, Payload payload, AtomicBoolean cancel) throws IOException {
+  static JSONObject encrypt(Context context, String kind, String text, Uri input,
+      List<byte[]> recipients, byte[] signer, Uri destination, String name,
+      ArchiveOps.Progress progress, AtomicBoolean cancel) throws Exception {
+    File zip = "folder".equals(kind) ? ArchiveOps.temp(context) : null;
+    try {
+      return ArchiveOps.encryptWithStage(context, kind, text, input, recipients, signer,
+          destination, name, progress, cancel, zip);
+    } finally {
+      if (zip != null) ArchiveOps.release(zip);
+    }
+  }
+
+  static void prepare(Context context, Payload payload, AtomicBoolean cancel, File zip) throws IOException {
     if (payload == null || !"folder".equals(payload.kind)) return;
     payload.packed = true;
-    File cache = context != null ? context.getCacheDir() : null;
-    cleanupAbandoned(cache);
-    File zip = File.createTempFile("stillseal-folder-", ".zip", privateStaging(cache));
-    zip.deleteOnExit();
     payload.zip = zip;
-    try {
-      pack(context, payload, zip, cancel);
-      payload.zipSize = zip.length();
-      if (payload.zipSize > MAX) throw new IOException("The archive exceeds 1 TiB.");
-    } catch (Exception error) {
-      cleanup(payload);
-      if (error instanceof IOException) throw (IOException) error;
-      throw new IOException(error);
-    }
+    pack(context, payload, zip, cancel);
+    payload.zipSize = zip.length();
+    if (payload.zipSize > MAX) throw new IOException("The archive exceeds 1 TiB.");
   }
 
   static long wireSize(Payload payload, byte[] manifest) {
@@ -141,78 +145,46 @@ final class FolderZip {
       throws IOException {
     File zip = payload.zip;
     if (zip == null || !zip.isFile()) throw new IOException("The folder zip could not be created.");
-    try {
-      out.write(Payload.header("stillseal.json", manifest.length));
-      out.write(manifest);
-      out.write(Payload.ZERO, 0, Payload.padding(manifest.length));
-      long remaining = payload.zipSize;
-      long done = manifest.length;
-      long goal = Math.max(1L, payload.zipSize + manifest.length);
-      report((int) Math.min(99, done * 100 / goal), "Encrypting…");
-      try (InputStream in = new FileInputStream(zip)) {
-        int part = 0;
-        while (remaining > 0) {
-          FilesAPI.check(cancel);
-          long chunk = Math.min(PART, remaining);
-          out.write(Payload.header(recordName(part), chunk));
-          FilesAPI.copy(in, out, chunk, cancel);
-          out.write(Payload.ZERO, 0, Payload.padding(chunk));
-          remaining -= chunk;
-          done += chunk;
-          part++;
-          report((int) Math.min(99, done * 100 / goal), "Encrypting…");
-        }
-        if (in.read() != -1) throw new IOException("A selected file changed during encryption.");
+    out.write(Payload.header("stillseal.json", manifest.length));
+    out.write(manifest);
+    out.write(Payload.ZERO, 0, Payload.padding(manifest.length));
+    long remaining = payload.zipSize;
+    long done = manifest.length;
+    long goal = Math.max(1L, payload.zipSize + manifest.length);
+    report((int) Math.min(99, done * 100 / goal), "Encrypting…");
+    try (InputStream in = new FileInputStream(zip)) {
+      int part = 0;
+      while (remaining > 0) {
+        FilesAPI.check(cancel);
+        long chunk = Math.min(PART, remaining);
+        out.write(Payload.header(recordName(part), chunk));
+        FilesAPI.copy(in, out, chunk, cancel);
+        out.write(Payload.ZERO, 0, Payload.padding(chunk));
+        remaining -= chunk;
+        done += chunk;
+        part++;
+        report((int) Math.min(99, done * 100 / goal), "Encrypting…");
       }
-      out.write(Payload.ZERO);
-      out.write(Payload.ZERO);
-    } finally {
-      cleanup(payload);
+      if (in.read() != -1) throw new IOException("A selected file changed during encryption.");
     }
+    out.write(Payload.ZERO);
+    out.write(Payload.ZERO);
   }
 
   static void read(DataInputStream in, Payload payload, Payload.Receiver receiver,
-      AtomicBoolean cancel) throws IOException {
-    File staging = privateStaging(null);
-    cleanupAbandoned(staging);
-    File zip = File.createTempFile("stillseal-folder-", ".zip", staging);
-    zip.deleteOnExit();
+      AtomicBoolean cancel, Context context) throws IOException {
+    File zip = ArchiveOps.temp(context);
     try {
       restore(in, zip, cancel);
       ArrayList<ZipSafety.Spec> specs = new ArrayList<>();
       for (Payload.Row row : payload.rows) specs.add(new ZipSafety.Spec(row.path, row.dir, row.n));
       ZipSafety.extract(zip, specs, new ReceiverSink(payload, receiver), cancel, FolderZip::note);
-    } catch (Exception error) {
-      //noinspection ResultOfMethodCallIgnored
-      zip.delete();
-      if (error instanceof IOException) throw (IOException) error;
-      throw new IOException(error);
     } finally {
-      //noinspection ResultOfMethodCallIgnored
-      zip.delete();
+      ArchiveOps.release(zip);
     }
   }
 
-  static void cleanup(Payload payload) {
-    if (payload == null) return;
-    File zip = payload.zip;
-    payload.zip = null;
-    if (zip != null) {
-      //noinspection ResultOfMethodCallIgnored
-      zip.delete();
-    }
-  }
-
-  static File privateStaging(File preferred) throws IOException {
-    File base = preferred != null && preferred.isDirectory() ? preferred
-        : new File(System.getProperty("java.io.tmpdir", "."));
-    File dir = new File(base, "stillseal-rebuilt-stage");
-    if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
-      throw new IOException("StillSeal could not create a private folder zip.");
-    }
-    return dir;
-  }
-
+  // Earlier versions staged ZIPs here. New jobs use ArchiveOps' tracked private files.
   static void cleanupAbandoned(File directory) {
     if (directory == null || !directory.isDirectory()) return;
     File[] files = directory.listFiles();
@@ -350,6 +322,7 @@ final class FolderZip {
   private static final class ReceiverSink implements ZipSafety.Sink {
     private final Payload payload;
     private final Payload.Receiver receiver;
+    private int next;
 
     ReceiverSink(Payload payload, Payload.Receiver receiver) {
       this.payload = payload;
@@ -365,7 +338,9 @@ final class FolderZip {
     }
 
     private Payload.Row row(String path) throws IOException {
-      for (Payload.Row row : payload.rows) {
+      // ZipSafety delivers verified entries in manifest order.
+      if (next < payload.rows.size()) {
+        Payload.Row row = payload.rows.get(next++);
         if (path.equals(row.path)) return row;
       }
       throw new IOException("The folder zip does not match the archive manifest.");

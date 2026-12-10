@@ -91,7 +91,7 @@ def install_launcher_icons(tree):
     replace(
         tree / "res/values/colors.xml",
         '    <color name="window_background">#121816</color>\n</resources>\n',
-        '    <color name="window_background">#121816</color>\n'
+        '    <color name="window_background">#0c161e</color>\n'
         '    <color name="launcher_background">#0c161e</color>\n</resources>\n',
     )
     replace(
@@ -137,34 +137,6 @@ with vault.open("a") as out:
     monitor-exit p0
     return-object v0
     :select_error
-    move-exception v0
-    monitor-exit p0
-    throw v0
-.end method
-
-.method public declared-synchronized passwordRecords(Ljava/lang/String;Lorg/json/JSONObject;)Ljava/lang/Object;
-    .locals 3
-    monitor-enter p0
-    :password_begin
-    invoke-direct {p0}, Lorg/stillseal/app/Vault;->require()V
-    iget-object v0, p0, Lorg/stillseal/app/Vault;->state:Lorg/json/JSONObject;
-    invoke-static {p1}, Lorg/stillseal/app/PasswordRecords;->writes(Ljava/lang/String;)Z
-    move-result v1
-    if-eqz v1, :password_operate
-    invoke-static {v0}, Lorg/stillseal/app/Vault;->copy(Lorg/json/JSONObject;)Lorg/json/JSONObject;
-    move-result-object v0
-    :password_operate
-    invoke-static {v0, p1, p2}, Lorg/stillseal/app/PasswordRecords;->operate(Lorg/json/JSONObject;Ljava/lang/String;Lorg/json/JSONObject;)Ljava/lang/Object;
-    move-result-object v2
-    if-eqz v1, :password_complete
-    iget-object v1, p0, Lorg/stillseal/app/Vault;->header:Lorg/json/JSONObject;
-    invoke-direct {p0, v0, v1}, Lorg/stillseal/app/Vault;->commit(Lorg/json/JSONObject;Lorg/json/JSONObject;)V
-    :password_complete
-    :password_end
-    .catchall {:password_begin .. :password_end} :password_error
-    monitor-exit p0
-    return-object v2
-    :password_error
     move-exception v0
     monitor-exit p0
     throw v0
@@ -247,7 +219,7 @@ replace(vault, """    invoke-virtual {p0}, Lorg/json/JSONObject;->length()I
 
     if-ne p1, v1, :cond_8
 
-    invoke-static {p0}, Lorg/stillseal/app/Vault;->union""", """    invoke-static {p0}, Lorg/stillseal/app/PasswordRecords;->validateState(Lorg/json/JSONObject;)V
+    invoke-static {p0}, Lorg/stillseal/app/Vault;->union""", """    invoke-static {p0}, Lorg/stillseal/app/SettingsRecords;->validateState(Lorg/json/JSONObject;)V
 
     const/4 v1, 0x2
 
@@ -260,11 +232,6 @@ replace(vault, """    invoke-static {p1, p2}, Lorg/stillseal/app/Vault;->openBac
         """    invoke-static {p1, p2}, Lorg/stillseal/app/Vault;->openBackup([BLjava/lang/String;)Lorg/json/JSONObject;
 
     move-result-object p1
-
-    const-string v0, "passwordManager"
-    invoke-virtual {p1, v0}, Lorg/json/JSONObject;->has(Ljava/lang/String;)Z
-    move-result v0
-    if-nez v0, :cond_1
 
     invoke-static {p1}, Lorg/stillseal/app/SettingsRecords;->capture(Lorg/json/JSONObject;)V
 
@@ -328,58 +295,15 @@ replace(bridge, """    packed-switch v10, :pswitch_data_0
     iget-object v5, p1, Lorg/stillseal/app/AppBridge$Job;->op:Ljava/lang/String;
     invoke-static {v5}, Lorg/stillseal/app/SettingsRecords;->handles(Ljava/lang/String;)Z
     move-result v6
-    if-eqz v6, :try_passwords
-    iget-object p0, p0, Lorg/stillseal/app/AppBridge;->vault:Lorg/stillseal/app/Vault;
-    invoke-virtual {p0, v5, v3}, Lorg/stillseal/app/Vault;->settingsOp(Ljava/lang/String;Lorg/json/JSONObject;)Ljava/lang/Object;
-    move-result-object p0
-    return-object p0
-    :try_passwords
-    invoke-static {v5}, Lorg/stillseal/app/PasswordRecords;->handles(Ljava/lang/String;)Z
-    move-result v6
     if-eqz v6, :unsupported_recovered
     iget-object p0, p0, Lorg/stillseal/app/AppBridge;->vault:Lorg/stillseal/app/Vault;
-    invoke-virtual {p0, v5, v3}, Lorg/stillseal/app/Vault;->passwordRecords(Ljava/lang/String;Lorg/json/JSONObject;)Ljava/lang/Object;
+    invoke-virtual {p0, v5, v3}, Lorg/stillseal/app/Vault;->settingsOp(Ljava/lang/String;Lorg/json/JSONObject;)Ljava/lang/Object;
     move-result-object p0
     return-object p0
     :unsupported_recovered
 
     .line 625""")
-replace(bridge, """    :cond_6
-    if-eqz p2, :cond_9
-
-    .line 527""", """    :cond_6
-    if-eqz p2, :cond_9
-
-    iget-object v6, p1, Lorg/stillseal/app/AppBridge$Job;->op:Ljava/lang/String;
-    invoke-static {v6}, Lorg/stillseal/app/PasswordRecords;->handles(Ljava/lang/String;)Z
-    move-result v7
-    if-eqz v7, :password_delivered
-
-    :credential_begin
-    invoke-direct {p0}, Lorg/stillseal/app/AppBridge;->requireUnlocked()V
-    const-string v7, "copyPassword"
-    invoke-virtual {v7, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-    move-result v7
-    if-eqz v7, :credential_reply
-    iget-object v6, p0, Lorg/stillseal/app/AppBridge;->clipboard:Lorg/stillseal/app/ExpiringClipboard;
-    check-cast p3, Ljava/lang/String;
-    invoke-virtual {v6, p3}, Lorg/stillseal/app/ExpiringClipboard;->copy(Ljava/lang/String;)V
-    sget-object p3, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
-
-    :credential_reply
-    :credential_end
-    .catch Ljava/lang/Exception; {:credential_begin .. :credential_end} :credential_rejected
-    goto :cond_9
-
-    :credential_rejected
-    move-exception v6
-    const/4 p2, 0x0
-    const-string p3, "Unlock the vault and try again."
-    goto :cond_9
-
-    :password_delivered
-    .line 527""")
-bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.5"'))
+bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.6"'))
 manifest = target / "AndroidManifest.xml"
 replace(manifest, 'package="org.stillseal.app"', f'package="{package_id}"')
 replace(manifest, 'android:icon="@mipmap/ic_launcher"',
@@ -400,7 +324,7 @@ replace(
     '        <service android:exported="false" android:isolatedProcess="true" android:name="org.stillseal.app.IsolatedReader" android:process=":archive_reader" android:stopWithTask="true"/>\n'
     '        <service android:exported="false" android:foregroundServiceType="dataSync" android:name="org.stillseal.app.EncryptKeepAliveService" android:stopWithTask="false"/>',
 )
-replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 5\n  versionName: 0.2.5")
+replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 6\n  versionName: 0.2.6")
 replace(target / "res/values/strings.xml", ">Stillseal</string>", ">StillSeal</string>")
 ops = target / "smali/org/stillseal/app/ArchiveOps.smali"
 replace(ops, ".method private static read(", ".method static read(")
@@ -472,7 +396,12 @@ replace(
     invoke-direct {p0, p1}, Lorg/stillseal/app/AppBridge;->execute(Lorg/stillseal/app/AppBridge$Job;)V
 
     return-void""",
-    """    iput-object p2, p1, Lorg/stillseal/app/AppBridge$Job;->tree:Landroid/net/Uri;
+    """    invoke-static {p0, p1, p2}, Lorg/stillseal/app/FolderPicker;->retryDestination(Lorg/stillseal/app/AppBridge;Lorg/stillseal/app/AppBridge$Job;Landroid/net/Uri;)Z
+    move-result v0
+    if-eqz v0, :destination_ready
+    return-void
+    :destination_ready
+    iput-object p2, p1, Lorg/stillseal/app/AppBridge$Job;->tree:Landroid/net/Uri;
 
     .line 387
     :goto_0
@@ -592,6 +521,47 @@ replace(
     .line 837""",
 )
 payload = target / "smali/org/stillseal/app/Payload.smali"
+# Keep the ZIP owned by the encrypt call, including failures before the pipe writer starts.
+encrypt_args = ("Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Landroid/net/Uri;"
+                "Ljava/util/List;[BLandroid/net/Uri;Ljava/lang/String;Lorg/stillseal/app/ArchiveOps$Progress;"
+                "Ljava/util/concurrent/atomic/AtomicBoolean;")
+encrypt_signature = f"encrypt({encrypt_args})Lorg/json/JSONObject;"
+replace(ops, f".method public static {encrypt_signature}", f""".method public static {encrypt_signature}
+    .locals 1
+    invoke-static/range {{p0 .. p9}}, Lorg/stillseal/app/FolderZip;->{encrypt_signature}
+    move-result-object v0
+    return-object v0
+.end method
+
+.method static encryptWithStage({encrypt_args}Ljava/io/File;)Lorg/json/JSONObject;""")
+replace(ops, '''"Landroid/net/Uri;",
+            "Ljava/lang/String;",
+            "Lorg/stillseal/app/ArchiveOps$Progress;",
+            "Ljava/util/concurrent/atomic/AtomicBoolean;",''', '''"Landroid/net/Uri;",
+            "Ljava/lang/String;",
+            "Lorg/stillseal/app/ArchiveOps$Progress;",
+            "Ljava/util/concurrent/atomic/AtomicBoolean;",
+            "Ljava/io/File;",''')
+
+# Pass the context through to ZIP extraction so both passes use the app cache.
+read_args = ("Ljava/io/InputStream;JLorg/stillseal/app/Payload$Receiver;"
+             "Ljava/util/concurrent/atomic/AtomicBoolean;")
+read_method = f"read({read_args})Lorg/stillseal/app/Payload;"
+read_with_context = f"read({read_args}Landroid/content/Context;)Lorg/stillseal/app/Payload;"
+replace(payload, f".method static {read_method}", f".method static {read_with_context}")
+replace(ops, '''    .line 335
+    const-string p0, "SHA-256"''', '''    move-object v9, v4
+
+    .line 335
+    const-string p0, "SHA-256"''')
+replace(ops, f"""    move-object/from16 p1, p4
+
+    move-object/from16 v7, p5
+
+    invoke-static {{v4, v5, v6, p1, v7}}, Lorg/stillseal/app/Payload;->{read_method}""",
+        f"""    move-object/from16 v7, p4
+    move-object/from16 v8, p5
+    invoke-static/range {{v4 .. v9}}, Lorg/stillseal/app/Payload;->{read_with_context}""")
 replace(
     payload,
     ".field signer:Ljava/lang/String;",
@@ -853,15 +823,20 @@ replace(
 
     .line 395
     :goto_1""",
-    """    invoke-interface {v0, v3}, Lorg/stillseal/app/Payload$Receiver;->start(Lorg/stillseal/app/Payload;)V
+    """    invoke-static {v1, v3}, Lorg/stillseal/app/FolderZip;->shouldUnpack(Ljava/io/DataInputStream;Lorg/stillseal/app/Payload;)Z
+    move-result v6
+    if-nez v6, :size_checked
+    iget-wide v9, v3, Lorg/stillseal/app/Payload;->total:J
+    cmp-long v7, v9, p1
+    if-gtz v7, :cond_8
 
-    iget-boolean v6, v3, Lorg/stillseal/app/Payload;->packed:Z
-
+    :size_checked
+    invoke-interface {v0, v3}, Lorg/stillseal/app/Payload$Receiver;->start(Lorg/stillseal/app/Payload;)V
     if-eqz v6, :legacy_read
 
     move-object/from16 v6, p4
-
-    invoke-static {v1, v3, v0, v6}, Lorg/stillseal/app/FolderZip;->read(Ljava/io/DataInputStream;Lorg/stillseal/app/Payload;Lorg/stillseal/app/Payload$Receiver;Ljava/util/concurrent/atomic/AtomicBoolean;)V
+    move-object/from16 v7, p5
+    invoke-static {v1, v3, v0, v6, v7}, Lorg/stillseal/app/FolderZip;->read(Ljava/io/DataInputStream;Lorg/stillseal/app/Payload;Lorg/stillseal/app/Payload$Receiver;Ljava/util/concurrent/atomic/AtomicBoolean;Landroid/content/Context;)V
 
     return-object v3
 
@@ -935,7 +910,8 @@ replace(
 
     move-object v12, v2
 
-    invoke-static {v1, v0, v6}, Lorg/stillseal/app/FolderZip;->prepare(Landroid/content/Context;Lorg/stillseal/app/Payload;Ljava/util/concurrent/atomic/AtomicBoolean;)V
+    move-object/from16 v7, p10
+    invoke-static {v1, v0, v6, v7}, Lorg/stillseal/app/FolderZip;->prepare(Landroid/content/Context;Lorg/stillseal/app/Payload;Ljava/util/concurrent/atomic/AtomicBoolean;Ljava/io/File;)V
 
     .line 220
     invoke-virtual {v0}, Lorg/stillseal/app/Payload;->manifest()[B"""
@@ -965,21 +941,63 @@ replace(
     "invoke-static {v3}, Lorg/stillseal/app/Payload;->parse([B)Lorg/stillseal/app/Payload;",
     "invoke-static {v3}, Lorg/stillseal/app/FolderZip;->parseManifest([B)Lorg/stillseal/app/Payload;",
 )
-replace(
-    payload,
-    """    iget-boolean v6, v3, Lorg/stillseal/app/Payload;->packed:Z
+# Compressed folder contents can be larger than the ciphertext. Payload.validate bounds the
+# sum of the manifest sizes; extraction checks each entry. Legacy records keep the wire bound.
+replace(payload, """    .line 392
+    iget-wide v9, v3, Lorg/stillseal/app/Payload;->total:J
 
-    if-eqz v6, :legacy_read""",
-    """    invoke-static {v1, v3}, Lorg/stillseal/app/FolderZip;->shouldUnpack(Ljava/io/DataInputStream;Lorg/stillseal/app/Payload;)Z
+    cmp-long v6, v9, p1
 
-    move-result v6
-
-    if-eqz v6, :legacy_read""",
-)
+    if-gtz v6, :cond_8
+""", "")
 replace(
     target / "smali/org/stillseal/app/FilesAPI.smali",
     'const-string p1, "In the picker, open Internal storage or your SD card, then choose the item inside a folder."',
     'const-string p1, "In the picker, open Internal storage or your SD card. Select a file from inside a folder, or tap Use this folder to choose the folder itself (nested folders are included)."',
+)
+replace(
+    target / "smali/org/stillseal/app/FilesAPI.smali",
+    "invoke-static {v1}, Lorg/stillseal/app/Payload;->name(Ljava/lang/String;)Ljava/lang/String;",
+    "invoke-static {v1}, Lorg/stillseal/app/PayloadNames;->archiveName(Ljava/lang/String;)Ljava/lang/String;",
+)
+replace(
+    bridge,
+    "iget-object p1, p1, Lorg/stillseal/app/AppBridge$Job;->initialDirectory:Landroid/net/Uri;",
+    """invoke-static {p1}, Lorg/stillseal/app/FolderPicker;->initialDirectory(Lorg/stillseal/app/AppBridge$Job;)Landroid/net/Uri;
+    move-result-object p1""",
+)
+replace(
+    bridge,
+    'const-string v2, "Choose folder"',
+    """invoke-static {p1, v1}, Lorg/stillseal/app/FolderPicker;->labelDestination(Lorg/stillseal/app/AppBridge$Job;Landroid/app/AlertDialog$Builder;)Ljava/lang/String;
+    move-result-object v2""",
+)
+replace(
+    bridge,
+    """    invoke-static {v1, p1}, Lorg/stillseal/app/FilesAPI;->metadata(Landroid/content/Context;Landroid/net/Uri;)Lorg/json/JSONObject;""",
+    """    invoke-static {p2, p1}, Lorg/stillseal/app/FolderPicker;->validateSource(Lorg/stillseal/app/AppBridge$Job;Landroid/net/Uri;)V
+    invoke-static {v1, p1}, Lorg/stillseal/app/FilesAPI;->metadata(Landroid/content/Context;Landroid/net/Uri;)Lorg/json/JSONObject;""",
+)
+with bridge.open("a", encoding="utf-8") as out:
+    out.write("""
+.method final chooseDestination(Lorg/stillseal/app/AppBridge$Job;)V
+    .locals 1
+    const/4 v0, 0x1
+    invoke-direct {p0, p1, v0, v0}, Lorg/stillseal/app/AppBridge;->choose(Lorg/stillseal/app/AppBridge$Job;ZZ)V
+    return-void
+.end method
+""")
+# Replace ArchiveOps.encrypt's string-only destination check with the provider's
+# ancestry check as well. Both documents have already passed FilesAPI.inspect.
+ops_text = ops.read_text()
+guard_start = ops_text.index("    iget-object v3, v3, Lorg/stillseal/app/FilesAPI$Doc;->id:Ljava/lang/String;\n\n    .line 208")
+guard_end = ops_text.index("    :cond_9\n    move-object/from16 v0, p3", guard_start)
+replace(
+    ops,
+    ops_text[guard_start:guard_end],
+    """    invoke-static {v1, v3, v11}, Lorg/stillseal/app/FolderPicker;->requireOutside(Landroid/content/Context;Lorg/stillseal/app/FilesAPI$Doc;Lorg/stillseal/app/FilesAPI$Doc;)V
+
+""",
 )
 replace(
     payload,
@@ -1114,6 +1132,15 @@ replace(
 )
 with bridge.open("a", encoding="utf-8") as out:
     out.write("""
+.method public setThemeColors(IIII)V
+    .locals 1
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+    iget-object v0, p0, Lorg/stillseal/app/AppBridge;->activity:Lorg/stillseal/app/MainActivity;
+    invoke-static {v0, p1, p2, p3, p4}, Lorg/stillseal/app/ThemeChrome;->apply(Landroid/app/Activity;IIII)V
+    return-void
+.end method
+
 .method final host()Lorg/stillseal/app/MainActivity;
     .locals 1
     iget-object p0, p0, Lorg/stillseal/app/AppBridge;->activity:Lorg/stillseal/app/MainActivity;
@@ -1163,8 +1190,19 @@ with bridge.open("a", encoding="utf-8") as out:
     return-void
 .end method
 """)
-for name in ("app.js", "api.js", "index.html", "app.css", "mobile.css", "passwords.js", "password-generator.js"):
+replace(
+    bridge,
+    "    invoke-virtual {v1}, Landroid/app/Dialog;->show()V",
+    """    invoke-virtual {v1}, Landroid/app/Dialog;->show()V
+    iget-object v2, p0, Lorg/stillseal/app/AppBridge;->activity:Lorg/stillseal/app/MainActivity;
+    invoke-static {v2, v1}, Lorg/stillseal/app/ThemeChrome;->styleDialog(Landroid/app/Activity;Landroid/app/AlertDialog;)V""",
+)
+for name in ("app.js", "api.js", "index.html", "app.css", "mobile.css"):
     shutil.copyfile(project / "ui" / name, target / "assets" / name)
+for leftover in ("passwords.js", "password-generator.js"):
+    path = target / "assets" / leftover
+    if path.exists():
+        path.unlink()
 packaged_assets = target / "assets" / "assets"
 packaged_assets.mkdir(exist_ok=True)
 for name in ("logo.png", "icon.svg"):

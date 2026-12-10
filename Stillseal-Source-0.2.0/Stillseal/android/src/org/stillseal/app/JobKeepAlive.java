@@ -20,8 +20,7 @@ final class JobKeepAlive {
   private JobKeepAlive() {}
 
   static boolean protects(Job job) {
-    if (job == null || job.op == null) return false;
-    return "encrypt".equals(job.op) || "decrypt".equals(job.op);
+    return running && job != null && job == current;
   }
 
   static boolean isRunning() { return running; }
@@ -31,7 +30,7 @@ final class JobKeepAlive {
   static Job job() { return current; }
 
   static void begin(AppBridge bridge, Job job) {
-    if (!protects(job)) return;
+    if (job == null || (!"encrypt".equals(job.op) && !"decrypt".equals(job.op))) return;
     MainActivity host = bridge.host();
     app = host.getApplicationContext();
     active = bridge;

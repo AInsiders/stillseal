@@ -17,10 +17,9 @@ import unicodedata
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from jwcrypto import jwe, jwk
 
-from . import archive, decryption_keys, passwords
+from . import archive, decryption_keys
 
 LIMIT = 16 * 1024 ** 2
-PASSWORD_LIMIT = 1_000_000
 FORMAT = "stillseal-vault/1"
 ALGORITHMS = ("A256KW", "A256GCM")
 ID = re.compile(r"[0-9A-F]{64}")
@@ -28,7 +27,7 @@ SETTINGS = "settings"
 ACCENTS = ("blue", "green", "red", "purple", "pink", "orange", "yellow")
 DEFAULT_ACCENT = "blue"
 WIPE_PHRASE = "WIPE ME"
-VERSION = "0.2.5"
+VERSION = "0.2.6"
 
 
 class VaultError(ValueError):
@@ -152,8 +151,7 @@ def _state(raw, password):
         if extra - {"passwordManager", SETTINGS} or not {"identities", "contacts"} <= set(state):
             raise ValueError
         _settings_record(state)
-        if "passwordManager" in state:
-            passwords.validate(_password_records(state))
+        state.pop("passwordManager", None)
         if len(set(state["identities"]) | set(state["contacts"])) > 128:
             raise ValueError
         for group in ("identities", "contacts"):
@@ -173,16 +171,6 @@ def _state(raw, password):
         return outer, state, bytearray(master)
     except (KeyError, TypeError, AttributeError, ValueError, jwe.InvalidJWEData, jwe.InvalidJWEOperation) as error:
         raise VaultError("Incorrect password or invalid vault backup.") from error
-
-
-def _password_records(state):
-    raw = state.get("passwordManager")
-    if raw is None:
-        return passwords.empty()
-    if not isinstance(raw, str) or len(raw.encode("utf-16-le")) > PASSWORD_LIMIT * 2:
-        raise VaultError("The password collection exceeds its size limit.")
-    # Android stores this record as a string inside the authenticated payload.
-    return _bounded_object(raw.encode("utf-8"), 5)
 
 
 def _settings_record(state):
@@ -421,7 +409,7 @@ class Vault:
                 self._fresh(password, data)
                 return True
             self.require()
-            if len(data["identities"]) != 1 or data["contacts"] or data.get("passwordManager"):
+            if len(data["identities"]) != 1 or data["contacts"]:
                 raise VaultError("Choose a backup containing a single identity.")
             ident, row = next(iter(data["identities"].items()))
             if ident in self._data["identities"] or ident in self._data["contacts"]:
@@ -469,21 +457,3 @@ class Vault:
                         raise VaultError("The vault changed in another session. Unlock it again.")
                     self.path.unlink()
             self.lock()
-
-    def password(self, op, data):
-        with self._mutex:
-            self.require()
-            manager = _password_records(self._data)
-            if op in passwords.READ_OPERATIONS:
-                return passwords.read(manager, op, data)
-            result = passwords.edit(manager, op, data)
-            state = deepcopy(self._data)
-            raw = json.dumps(manager, ensure_ascii=False, separators=(",", ":"))
-            if len(raw.encode("utf-16-le")) > PASSWORD_LIMIT * 2:
-                raise VaultError("The password collection reached its size limit.")
-            if manager["entries"] or manager["categories"]:
-                state["passwordManager"] = raw
-            else:
-                state.pop("passwordManager", None)
-            self._commit(state)
-            return result

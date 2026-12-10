@@ -33,6 +33,11 @@
     });
   });
   window.stillseal = Object.freeze({
+    async setTheme(styles) {
+      const native = await ready;
+      const color = name => styles.getPropertyValue('--' + name).trim();
+      native.setThemeColors(color('paper'), color('card'), color('field'), color('ink'), color('accent'));
+    },
     async request(operation, data = {}) {
       const native = await ready;
       const id = String(++nextId);

@@ -26,7 +26,6 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBo
 
 from . import archive, shred
 from .decryption_keys import DecryptionKeyError
-from .passwords import PasswordError
 from .service import Service
 from .vault import VaultError
 
@@ -35,7 +34,7 @@ CSP = (b"default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self
        b"connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'")
 MIME = {".html": b"text/html", ".js": b"text/javascript", ".css": b"text/css", ".woff2": b"font/woff2",
         ".webp": b"image/webp", ".svg": b"image/svg+xml", ".png": b"image/png"}
-SENSITIVE = {"encrypt", "decrypt", "showQR", "listPasswords", "getPassword", "copyPassword"}
+SENSITIVE = {"encrypt", "decrypt", "showQR"}
 CLIPBOARD_MARK = "application/x-stillseal-clipboard-owner"
 
 
@@ -44,7 +43,7 @@ def _json(value):
 
 
 def _message(error):
-    if isinstance(error, (VaultError, archive.ArchiveError, PasswordError, DecryptionKeyError)):
+    if isinstance(error, (VaultError, archive.ArchiveError, DecryptionKeyError)):
         return str(error)
     if isinstance(error, FileExistsError):
         return "A file or folder already uses that name. Choose a different destination."
@@ -219,6 +218,21 @@ class Bridge(QObject):
         self.privacy.start()
         self.completed.connect(self._complete)
         self.progress.connect(self._progress)
+
+    @Slot(str, str, str, str, str)
+    def setThemeColors(self, paper, card, field, ink, accent):
+        if not all(re.fullmatch(r"#[0-9a-fA-F]{6}", value) for value in (paper, card, field, ink, accent)):
+            return
+        self.window.page.setBackgroundColor(QColor(paper))
+        role = QPalette.ColorRole
+        palette = self.window.palette()
+        for color_role, value in (
+            (role.Window, paper), (role.Base, field), (role.AlternateBase, card), (role.Button, card),
+            (role.WindowText, ink), (role.Text, ink), (role.ButtonText, ink),
+            (role.Highlight, accent), (role.HighlightedText, paper), (role.Link, accent),
+        ):
+            palette.setColor(color_role, QColor(value))
+        self.window.setPalette(palette)
 
     def _clear_clip(self):
         if self.clip_item is not None:
@@ -428,12 +442,6 @@ class Bridge(QObject):
         self.notify.emit("state", _json(state))
         if success and op in SENSITIVE and not state["unlocked"]:
             success, value = False, "Unlock the vault to view this result."
-        if success and op == "copyPassword":
-            try:
-                self._copy(value)
-                value = True
-            except Exception as error:
-                success, value = False, _message(error)
         self.reply.emit(ident, success, _json(value))
 
     def shutdown(self):

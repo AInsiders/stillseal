@@ -36,6 +36,17 @@ final class SettingsRecords {
     if (!(accent instanceof String) || !ACCENTS.contains(accent)) throw bad();
   }
 
+  /** Drop leftover password-manager payload and keep identities, contacts, and settings. */
+  static void validateState(JSONObject state) throws Exception {
+    if (state.optJSONObject("identities") == null || state.optJSONObject("contacts") == null)
+      throw bad();
+    state.remove("passwordManager");
+    int expected = 2;
+    if (state.has(MEMBER)) expected++;
+    if (state.length() != expected) throw bad();
+    validate(state);
+  }
+
   static String accentOf(JSONObject state) {
     if (state == null) return DEFAULT_ACCENT;
     JSONObject row = state.optJSONObject(MEMBER);

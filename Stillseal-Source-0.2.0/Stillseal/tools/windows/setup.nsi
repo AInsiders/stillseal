@@ -31,7 +31,7 @@ Section "StillSeal"
   CreateDirectory "$SMPROGRAMS\StillSeal"
   CreateShortcut "$SMPROGRAMS\StillSeal\StillSeal.lnk" "$INSTDIR\Stillseal.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\StillsealRebuilt" "DisplayName" "StillSeal"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\StillsealRebuilt" "DisplayVersion" "0.2.5"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\StillsealRebuilt" "DisplayVersion" "0.2.6"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\StillsealRebuilt" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 

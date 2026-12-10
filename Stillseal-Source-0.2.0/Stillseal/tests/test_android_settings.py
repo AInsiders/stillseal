@@ -43,7 +43,6 @@ class AndroidSettingsHost(unittest.TestCase):
         if android_jar is None:
             self.skipTest("Android SDK platforms/android.jar is not installed")
         sources = [
-            ANDROID / "src" / "org" / "stillseal" / "app" / "PasswordRecords.java",
             ANDROID / "src" / "org" / "stillseal" / "app" / "SettingsRecords.java",
             HERE / "SettingsRecordsHost.java",
         ]
@@ -73,7 +72,7 @@ class AndroidSettingsHost(unittest.TestCase):
                 timeout=60,
             )
             self.assertTrue((classes / "org" / "stillseal" / "app" / "SettingsRecords.class").is_file())
-            self.assertTrue((classes / "org" / "stillseal" / "app" / "PasswordRecords.class").is_file())
+            self.assertFalse((ANDROID / "src" / "org" / "stillseal" / "app" / "PasswordRecords.java").is_file())
 
     def test_shared_ui_has_settings_chrome(self):
         text = (HERE.parent / "ui" / "app.js").read_text(encoding="utf-8")

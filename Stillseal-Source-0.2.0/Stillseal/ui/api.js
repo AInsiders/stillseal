@@ -78,8 +78,13 @@
       request.reject(new Error('The application closed.'));
     }
   });
+  function setTheme(styles) {
+    const rgb = name => parseInt(styles.getPropertyValue('--' + name).trim().slice(1), 16);
+    window.StillsealAndroid?.setThemeColors?.(rgb('paper'), rgb('card'), rgb('ink'), rgb('accent'));
+  }
+
   Object.defineProperties(window, {
-    stillseal: { value: Object.freeze({ request }) },
+    stillseal: { value: Object.freeze({ request, setTheme }) },
     stillsealReceive: { value: receive },
     stillsealEvent: { value: notify },
   });

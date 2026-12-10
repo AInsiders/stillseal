@@ -13,9 +13,6 @@ with tempfile.TemporaryDirectory(prefix="stillseal-android-host-") as sandbox:
     service.run("createVault", {"password": password})
     recipient = service.run("generateKey", {"name": "Recipient 🧪"})
     signer = service.run("generateKey", {"name": "Signer"})
-    category = service.run("savePasswordCategory", {"name": "Desktop 🗝"})
-    row = service.run("savePassword", {"entry": {"title": "Only a fixture", "categoryId": category,
-                       "password": "initial 🧪 fixture", "favorite": True}})
     service.run("exportBackup", {"password": password}, {"out": root / "desktop.ssvault"})
     (root / "recipient.id").write_text(recipient, encoding="ascii")
     (root / "signer.id").write_text(signer, encoding="ascii")
@@ -33,9 +30,7 @@ with tempfile.TemporaryDirectory(prefix="stillseal-android-host-") as sandbox:
                     "org.stillseal.app.AndroidHostAcceptance", root], check=True)
     recovered = Service(root / "from-android")
     recovered.run("importBackup", {"password": "fixture-only transferred vault"}, {"source":root/"android.ssvault"})
-    assert recovered.run("listPasswords", {})["categories"][0]["name"] == "Mobile 🧪"
-    assert recovered.run("getPassword", {"id": row})["notes"] == "Modified on Android 🗝"
-    assert recovered.run("getPassword", {"id": row})["fields"][0]["value"] == "  test  "
+    assert {row["id"] for row in recovered.run("state", {})["identities"]} == {recipient, signer}
     output = root / "recovered-folder"
     output.mkdir()
     result = recovered.run("decrypt", {"mode":"file","privateKeyId":recipient},

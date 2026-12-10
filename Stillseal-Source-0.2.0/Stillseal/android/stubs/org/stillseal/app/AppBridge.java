@@ -9,7 +9,8 @@ final class AppBridge {
   static final class Job {
     final AtomicBoolean cancel = new AtomicBoolean();
     final JSONObject data = new JSONObject();
-    final String op = "";
+    final String op = null;
+    Uri initialDirectory;
     Uri input;
     Uri tree;
     String name;
@@ -18,6 +19,7 @@ final class AppBridge {
   MainActivity host() { return null; }
   Vault vault() { return null; }
   void runJob(Job job) {}
+  void chooseDestination(Job job) {}
   void finishJob(Job job, boolean ok, Object value, JSONObject state) {}
   void emitProgress(Job job, int percent, String message) {}
 }

@@ -9,7 +9,7 @@ import tempfile
 import qrcode
 from qrcode.image.svg import SvgPathImage
 
-from . import archive, passwords, shred
+from . import archive, shred
 from .vault import Vault, VaultError
 
 
@@ -129,8 +129,6 @@ class Service:
             case "decrypt":
                 return self._decrypt(data, paths, cancel, progress)
             case _:
-                if op in passwords.OPERATIONS:
-                    return v.password(op, data)
                 raise VaultError("This operation is unavailable on this build.")
         return True
 

@@ -8,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Exercises the Android crypto and record classes on the JVM with disposable fixtures. */
@@ -35,18 +34,8 @@ public final class AndroidHostAcceptance {
     } finally {
       VaultEnvelope.erase(master);
     }
-    PasswordRecords.validateState(state);
-    JSONObject listing = (JSONObject) PasswordRecords.operate(state, "listPasswords", new JSONObject());
-    JSONObject summary = listing.getJSONArray("entries").getJSONObject(0);
-    need(!summary.has("password") && !summary.has("notes"));
-    String id = summary.getString("id");
-    JSONObject old = (JSONObject) PasswordRecords.operate(state, "getPassword", new JSONObject().put("id", id));
-    need(old.getString("password").equals("initial 🧪 fixture"));
-    String group = old.getString("categoryId");
-    PasswordRecords.operate(state, "savePasswordCategory", new JSONObject().put("id", group).put("name", "Mobile 🧪"));
-    old.put("notes", "Modified on Android 🗝");
-    old.put("fields", new JSONArray().put(new JSONObject().put("label", "Number").put("value", "  test  ")));
-    PasswordRecords.operate(state, "savePassword", new JSONObject().put("entry", old));
+    SettingsRecords.validateState(state);
+    need(!state.has("passwordManager"));
     master = VaultEnvelope.random(32);
     try {
       Files.write(here.resolve("android.ssvault"),
@@ -109,6 +98,6 @@ public final class AndroidHostAcceptance {
   public static void main(String[] args) throws Exception {
     recordChecks(Path.of(args[0]));
     pathChecks();
-    System.out.println("Android host tested password recovery, decryption selection, and extended names.");
+    System.out.println("Android host tested vault recovery, decryption selection, and extended names.");
   }
 }

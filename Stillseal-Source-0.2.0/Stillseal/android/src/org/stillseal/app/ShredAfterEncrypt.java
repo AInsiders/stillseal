@@ -45,13 +45,13 @@ final class ShredAfterEncrypt {
       destination = destination.isEmpty() ? job.name : destination + "/" + job.name;
     }
     String message = GutmannShred.confirmText(source, destination, true);
-    host.runOnUiThread(() -> new AlertDialog.Builder(host)
+    host.runOnUiThread(() -> ThemeChrome.styleDialog(host, new AlertDialog.Builder(host)
         .setTitle("Shred original after encryption?")
         .setMessage("Overwrite the original file after the archive is saved and verified?\n\n" + message)
         .setPositiveButton("Overwrite original", (dialog, which) -> bridge.runJob(job))
         .setNegativeButton("Keep original", (dialog, which) -> cancel(bridge, job))
         .setOnCancelListener(dialog -> cancel(bridge, job))
-        .show());
+        .show()));
     return true;
   }
 

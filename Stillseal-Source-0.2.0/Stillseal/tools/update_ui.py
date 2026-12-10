@@ -22,10 +22,6 @@ change("        : '') +\n      '<div class=\"form-footer\">' +",
           icon('key', 16) + esc(privateChoice(d.privateKeyId)) + '</span>' +
           icon('down', 15) + '</button></div>') +
       '<div class="form-footer">' +""")
-change("      '</section><div class=\"vault-settings\">' +",
-       """      '</section><div class="vault-settings">' +
-      '<section class="panel list-card"><div class="list-head"><h2>Passwords</h2>' +
-      btn('open-passwords', 'Manage passwords', 'key') + '</div></section>' +""")
 change("  function addContact(qr = false, name = '') {",
        """  function privateChoice(id) {
     if (id === null) return 'Match automatically';
@@ -72,21 +68,7 @@ change("      case 'pick-recipients':\n        pickRecipients();",
        """      case 'pick-private-key':
         pickPrivateKey();
         break;
-      case 'open-passwords':
-        await window.StillsealPasswords.open({
-          bridge, modal, closeModal, btn, esc, toast, dialog,
-          live: () => vault.unlocked && page === 'vault',
-          copyNotice: 'Copied. Clipboard clears automatically.',
-        });
-        break;
       case 'pick-recipients':
         pickRecipients();""")
 change("    if (page === 'encrypt' && isArchive) page = 'decrypt';\n", "")
 app.write_text(source)
-
-page = assets / "index.html"
-html = page.read_text()
-old = '<script src="./app.js" defer></script>'
-assert html.count(old) == 1
-page.write_text(html.replace(old, '<script src="./password-generator.js" defer></script>\n'
-                            '    <script src="./passwords.js" defer></script>\n    ' + old))

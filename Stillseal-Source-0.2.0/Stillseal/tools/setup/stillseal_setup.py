@@ -168,7 +168,7 @@ class Setup(tk.Tk):
                 "[Desktop Entry]",
                 "Type=Application",
                 "Name=StillSeal",
-                "Comment=Offline encryption and password vault",
+                "Comment=Offline encryption vault",
                 f"Exec={program}",
                 f"Path={destination}",
                 "Terminal=false",

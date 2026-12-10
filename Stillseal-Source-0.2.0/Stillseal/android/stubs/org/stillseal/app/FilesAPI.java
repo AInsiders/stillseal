@@ -10,10 +10,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Compiler view of FilesAPI. Excluded from the rebuilt DEX. */
 final class FilesAPI {
   static final class Doc {
-    final String name = "";
-    final Uri uri = null;
-    final long size = -1;
-    final long modified = 0;
+    String name;
+    Uri uri;
+    long size;
+    long modified;
   }
 
   static void local(Context context, Uri uri) {}

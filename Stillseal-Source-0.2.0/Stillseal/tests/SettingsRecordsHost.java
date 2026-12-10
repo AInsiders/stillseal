@@ -12,12 +12,16 @@ public final class SettingsRecordsHost {
 
   public static void main(String[] args) throws Exception {
     JSONObject empty = new JSONObject().put("identities", new JSONObject()).put("contacts", new JSONObject());
-    PasswordRecords.validateState(empty);
+    SettingsRecords.validateState(empty);
     need(SettingsRecords.accentOf(empty).equals("blue"), "missing theme is blue");
+
+    JSONObject leftover = new JSONObject(empty.toString()).put("passwordManager", "{}");
+    SettingsRecords.validateState(leftover);
+    need(!leftover.has("passwordManager"), "password manager leftover dropped");
 
     JSONObject themed = new JSONObject(empty.toString())
         .put("settings", new JSONObject().put("accent", "green"));
-    PasswordRecords.validateState(themed);
+    SettingsRecords.validateState(themed);
     need(SettingsRecords.accentOf(themed).equals("green"), "green persists");
 
     JSONObject status = new JSONObject();
@@ -26,7 +30,7 @@ public final class SettingsRecordsHost {
 
     JSONObject dest = new JSONObject(empty.toString());
     SettingsRecords.copySettings(dest, themed);
-    PasswordRecords.validateState(dest);
+    SettingsRecords.validateState(dest);
     need(SettingsRecords.accentOf(dest).equals("green"), "copied into backup payload");
 
     SettingsRecords.capture(themed);
@@ -36,7 +40,7 @@ public final class SettingsRecordsHost {
 
     JSONObject data = new JSONObject().put("accent", "purple");
     SettingsRecords.operate(empty, "setAccent", data);
-    PasswordRecords.validateState(empty);
+    SettingsRecords.validateState(empty);
     need(SettingsRecords.accentOf(empty).equals("purple"), "setAccent");
 
     try {

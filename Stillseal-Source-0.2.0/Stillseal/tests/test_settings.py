@@ -144,6 +144,8 @@ class Settings(unittest.TestCase):
         self.assertIn("setAccent", js)
         self.assertIn("wipeVault", js)
         self.assertIn("local vault/database file", js)
+        self.assertNotIn("open-passwords", js)
+        self.assertNotIn("StillsealPasswords", js)
         self.assertIn("revision", js)
         self.assertEqual(SETTINGS, "settings")
         self.assertEqual(WIPE_PHRASE, "WIPE ME")

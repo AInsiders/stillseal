@@ -79,96 +79,23 @@
     contacts: 'Contacts',
     settings: 'Settings',
   };
-  const ACCENTS = {
-    blue: {
-      label: 'Blue',
-      accent: '#0092ff',
-      hover: '#1fc2fc',
-      ink: '#041018',
-      focus: '#5ad4ff',
-      brand: '#12344e',
-      soft: '#102433',
-      softLine: '#3f769c',
-    },
-    green: {
-      label: 'Green',
-      accent: '#22c55e',
-      hover: '#4ade80',
-      ink: '#041018',
-      focus: '#86efac',
-      brand: '#143322',
-      soft: '#10281a',
-      softLine: '#2e8a55',
-    },
-    red: {
-      label: 'Red',
-      accent: '#ff5c57',
-      hover: '#ff8580',
-      ink: '#140808',
-      focus: '#ffb4ad',
-      brand: '#3e1c1c',
-      soft: '#281414',
-      softLine: '#a05050',
-    },
-    purple: {
-      label: 'Purple',
-      accent: '#a855f7',
-      hover: '#c084fc',
-      ink: '#0c0814',
-      focus: '#d8b4fe',
-      brand: '#2a1a3e',
-      soft: '#1c1428',
-      softLine: '#7c5aa0',
-    },
-    pink: {
-      label: 'Pink',
-      accent: '#f472b6',
-      hover: '#f9a8d4',
-      ink: '#140810',
-      focus: '#fbcfe8',
-      brand: '#3e1a30',
-      soft: '#28141f',
-      softLine: '#a05a80',
-    },
-    orange: {
-      label: 'Orange',
-      accent: '#f97316',
-      hover: '#fb923c',
-      ink: '#140a04',
-      focus: '#fdba74',
-      brand: '#3e2614',
-      soft: '#28180e',
-      softLine: '#a07040',
-    },
-    yellow: {
-      label: 'Yellow',
-      accent: '#eab308',
-      hover: '#facc15',
-      ink: '#141004',
-      focus: '#fde047',
-      brand: '#3a3210',
-      soft: '#241e0c',
-      softLine: '#9a8430',
-    },
+  const THEMES = {
+    blue: 'Blue',
+    green: 'Green',
+    red: 'Red',
+    purple: 'Purple',
+    pink: 'Pink',
+    orange: 'Orange',
+    yellow: 'Yellow',
   };
-  const applyAccent = (name) => {
-    const key = name in ACCENTS ? name : 'blue';
-    const chosen = ACCENTS[key];
+  const applyTheme = (name) => {
+    const key = typeof THEMES[name] === 'string' ? name : 'blue';
     const root = document.documentElement;
-    root.dataset.accent = key;
-    const s = root.style;
-    s.setProperty('--accent', chosen.accent);
-    s.setProperty('--accent-hover', chosen.hover);
-    s.setProperty('--accent-ink', chosen.ink);
-    s.setProperty('--focus', chosen.focus);
-    s.setProperty('--brand', chosen.brand);
-    s.setProperty('--soft', chosen.soft);
-    s.setProperty('--soft-line', chosen.softLine);
-    const n = parseInt(chosen.accent.slice(1), 16);
-    s.setProperty(
-      '--tap',
-      'rgba(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', 0.18)',
-    );
+    if (root.dataset.theme === key) return;
+    root.dataset.theme = key;
+    const styles = getComputedStyle(root);
+    document.querySelector('meta[name="theme-color"]').content = styles.getPropertyValue('--paper').trim();
+    window.stillseal.setTheme?.(styles);
   };
   const fresh = () => ({
     mode: 'text',
@@ -267,8 +194,8 @@
       detailId = '';
       job = null;
     }
-    if (next.unlocked) applyAccent(next.accent || 'blue');
-    else if (!next.exists) applyAccent('blue');
+    if (next.unlocked) applyTheme(next.accent);
+    else if (!next.exists || !document.documentElement.dataset.theme) applyTheme('blue');
     const changed = JSON.stringify(vault) !== JSON.stringify(next);
     vault = next;
     known = true;
@@ -352,37 +279,27 @@
     );
   }
   function picker(d) {
-    const isDec = page === 'decrypt',
-      label = isDec ? 'archive' : d.mode;
+    const kind = page === 'decrypt' ? 'archive' : d.mode;
+    const folder = kind === 'folder';
+    const title = d.input?.name || (kind === 'archive' ? 'Choose an archive' : 'Choose a ' + kind);
+    let hint;
+    if (folder) {
+      if (d.input) {
+        hint = 'All files and subfolders are included. Choose again to replace this folder.';
+      } else if (onAndroid()) {
+        hint = 'Open the folder you want to encrypt and tap “Use this folder”. All files and subfolders are included.';
+      } else {
+        hint = 'You can also drop the folder here. All files and subfolders are included.';
+      }
+    } else if (d.input) {
+      hint = [sizeLabel(d.input.size), 'Choose again to replace'].filter(Boolean).join(' · ');
+    } else {
+      hint = onAndroid() ? 'Open the Android file picker' : 'or drop ' + (kind === 'archive' ? 'an .mla archive' : 'a file') + ' here';
+    }
     return (
       '<button type="button" id="pick-input" class="drop-zone">' +
-      icon(d.input ? (label === 'archive' ? 'archive' : label) : 'upload', 27) +
-      '<b>' +
-      esc(
-        d.input
-          ? d.input.name
-          : 'Choose ' +
-            (label === 'archive'
-              ? 'an archive'
-              : label === 'folder'
-                ? 'the folder itself'
-                : 'a ' + label),
-      ) +
-      '</b><small>' +
-      esc(
-        d.input
-          ? [sizeLabel(d.input.size), 'Choose again to replace']
-              .filter(Boolean)
-              .join(' · ')
-          : 'or drop ' +
-              (label === 'archive'
-                ? 'an .mla archive'
-                : label === 'folder'
-                  ? 'the folder (subfolders are included)'
-                  : 'a ' + label) +
-              ' here',
-      ) +
-      '</small></button>'
+      icon(folder || d.input ? kind : 'upload', 27) +
+      '<b>' + esc(title) + '</b><small>' + esc(hint) + '</small></button>'
     );
   }
   function workspace() {
@@ -573,8 +490,6 @@
       (ids.length ? ids.map((k) => keyRow(k)).join('') :
         '<p>Generate a key to receive archives or sign your own.</p>') +
       '</section><div class="vault-settings">' +
-      '<section class="panel list-card"><div class="list-head"><h2>Passwords</h2>' +
-      btn('open-passwords', 'Manage passwords', 'key') + '</div></section>' +
       vaultSetting(
         'vault-backups',
         'Encrypted backups',
@@ -605,29 +520,29 @@
   }
   function settingsPage() {
     if (!vault.unlocked) return vaultGate();
-    const current = document.documentElement.dataset.accent || vault.accent || 'blue';
-    const swatches = Object.entries(ACCENTS)
+    const current = document.documentElement.dataset.theme;
+    const swatches = Object.entries(THEMES)
       .map(
-        ([id, theme]) =>
+        ([id, label]) =>
           '<button type="button" class="accent-choice" data-accent="' +
           esc(id) +
           '" aria-pressed="' +
           (id === current ? 'true' : 'false') +
-          '"><span class="accent-swatch" style="background:' +
-          esc(theme.accent) +
+          '"><span class="accent-swatch" data-theme="' +
+          esc(id) +
           '"></span><span>' +
-          esc(theme.label) +
+          esc(label) +
           '</span></button>',
       )
       .join('');
     return (
-      '<section class="panel list-card"><div class="list-head"><h2>Accent color</h2></div>' +
-      '<p>Highlights, buttons, links, focus rings, and the progress bar use this color. The dark background stays the same. The choice is stored in your encrypted key backup.</p>' +
-      '<div class="accent-picker" role="group" aria-label="Accent color">' +
+      '<section class="panel list-card"><div class="list-head"><h2>App color</h2></div>' +
+      '<p>Choose a color for the whole app. Your encrypted vault and key backups save this choice.</p>' +
+      '<div class="accent-picker" role="group" aria-label="App color">' +
       swatches +
       '</div></section>' +
       '<section class="panel list-card wipe-panel"><div class="list-head"><h2>Wipe local vault file</h2></div>' +
-      '<p>Removes the local vault/database file on this device (identities, contacts, passwords, and settings stored in that file). This cannot be undone, except by restoring a backup you already exported.</p>' +
+      '<p>Removes the local vault/database file on this device (identities, contacts, and settings stored in that file). This cannot be undone, except by restoring a backup you already exported.</p>' +
       btn('wipe-vault', 'Wipe local vault file', null, 'danger') +
       '</section>'
     );
@@ -1163,7 +1078,7 @@
     modal({
       title: 'Wipe local vault file?',
       description:
-        'This removes the local vault/database file on this device (identities, contacts, passwords, and settings stored in that file). It cannot be undone, except by restoring a backup you already exported.',
+        'This removes the local vault/database file on this device (identities, contacts, and settings stored in that file). It cannot be undone, except by restoring a backup you already exported.',
       body: field(
         'wipe-phrase',
         'Type WIPE ME to confirm',
@@ -1175,7 +1090,7 @@
         if (data['wipe-phrase'] !== 'WIPE ME')
           throw Error('Type WIPE ME to confirm.');
         await bridge('wipeVault', { confirm: data['wipe-phrase'], revision });
-        applyAccent('blue');
+        applyTheme('blue');
         await update();
         closeModal();
         changePage('vault');
@@ -1350,15 +1265,13 @@
     });
   }
   async function pickSource() {
-    const d = draft[page];
-    const data = await bridge('pickInput', {
-      mode: page === 'decrypt' ? 'archive' : d.mode,
-    });
-    if (data) {
+    const op = page, d = draft[op], mode = d.mode;
+    const data = await bridge('pickInput', { mode: op === 'decrypt' ? 'archive' : mode });
+    if (data && d === draft[op] && mode === d.mode) {
       d.input = data;
       d.error = '';
       d.result = null;
-      if (page === 'encrypt') d.shredOriginal = false;
+      if (op === 'encrypt') d.shredOriginal = false;
       render();
     }
   }
@@ -1459,17 +1372,21 @@
       return;
     }
     if (ds.accent) {
-      if (job || !vault.unlocked) return;
-      applyAccent(ds.accent);
-      document.querySelectorAll('[data-accent]').forEach((el) => {
-        el.setAttribute('aria-pressed', String(el.dataset.accent === ds.accent));
-      });
-      await bridge('setAccent', { accent: ds.accent });
-      await update();
+      if (job || !vault.unlocked || ds.accent === vault.accent) return;
+      const picker = target.closest('.accent-picker');
+      if (picker.getAttribute('aria-busy') === 'true') return;
+      picker.setAttribute('aria-busy', 'true');
+      try {
+        await bridge('setAccent', { accent: ds.accent });
+        await update();
+      } finally {
+        picker.removeAttribute('aria-busy');
+      }
       return;
     }
     if (ds.mode) {
       const d = draft[page];
+      if (d.mode === ds.mode) return;
       d.mode = ds.mode;
       d.input = null;
       d.result = null;
@@ -1505,13 +1422,6 @@
         break;
       case 'pick-private-key':
         pickPrivateKey();
-        break;
-      case 'open-passwords':
-        await window.StillsealPasswords.open({
-          bridge, modal, closeModal, btn, esc, toast, dialog,
-          live: () => vault.unlocked && page === 'vault',
-          copyNotice: 'Copied. Clipboard clears automatically.',
-        });
         break;
       case 'pick-recipients':
         pickRecipients();

@@ -5,32 +5,89 @@
   font-weight: 100 1000;
   font-display: swap;
 }
+:root,
+[data-theme='blue'] {
+  --hue: 207;
+  --paper: #0c161e;
+  --rail: #101c26;
+  --card: #172632;
+  --field: #0e1b25;
+  --ink: #e6f0f8;
+  --accent: #48acff;
+}
+[data-theme='green'] {
+  --hue: 146;
+  --paper: #0c1b14;
+  --rail: #10261b;
+  --card: #173124;
+  --field: #0e2118;
+  --ink: #e7f5ec;
+  --accent: #44d982;
+}
+[data-theme='red'] {
+  --hue: 3;
+  --paper: #200f10;
+  --rail: #2b1415;
+  --card: #381e1f;
+  --field: #281415;
+  --ink: #faebea;
+  --accent: #ff857e;
+}
+[data-theme='purple'] {
+  --hue: 272;
+  --paper: #1a1024;
+  --rail: #22152e;
+  --card: #2e1e3b;
+  --field: #1f1529;
+  --ink: #f4ebff;
+  --accent: #c18cff;
+}
+[data-theme='pink'] {
+  --hue: 330;
+  --paper: #20101a;
+  --rail: #2b1522;
+  --card: #381f2e;
+  --field: #281520;
+  --ink: #f9eaf3;
+  --accent: #ff8fc7;
+}
+[data-theme='orange'] {
+  --hue: 25;
+  --paper: #20150c;
+  --rail: #2a1d12;
+  --card: #38281c;
+  --field: #281c12;
+  --ink: #fbefe4;
+  --accent: #ffa35f;
+}
+[data-theme='yellow'] {
+  --hue: 48;
+  --paper: #1b180c;
+  --rail: #252111;
+  --card: #312c1c;
+  --field: #231f11;
+  --ink: #faf3db;
+  --accent: #f2cb52;
+}
 :root {
   color-scheme: dark;
-  --paper: #0c161e;
-  --card: #17202a;
-  --rail: #101a24;
-  --field: #0e1822;
-  --ink: #e6eaf0;
-  --muted: #b5bec9;
-  --dim: #8f99a8;
-  --line: #334556;
-  --control-line: #6a7c90;
-  --accent: #0092ff;
-  --accent-hover: #1fc2fc;
-  --accent-ink: #041018;
-  --focus: #5ad4ff;
-  --brand: #12344e;
-  --soft: #102433;
-  --soft-line: #3f769c;
-  --tap: rgba(0, 146, 255, 0.18);
-  --hover: #1c2834;
+  --muted: hsl(var(--hue), 23%, 79%);
+  --dim: hsl(var(--hue), 20%, 68%);
+  --line: hsl(var(--hue), 23%, 29%);
+  --control-line: hsl(var(--hue), 20%, 52%);
+  --accent-hover: hsl(var(--hue), 96%, 79%);
+  --accent-ink: var(--paper);
+  --focus: hsl(var(--hue), 98%, 83%);
+  --soft: hsl(var(--hue), 44%, 16%);
+  --soft-line: hsl(var(--hue), 36%, 52%);
+  --tap: hsla(var(--hue), 90%, 65%, 0.18);
+  --hover: hsl(var(--hue), 27%, 19%);
   --red: #ffb4ad;
   --error-bg: #352326;
   --error-line: #a77477;
   --shadow: rgba(0, 0, 0, 0.24);
   --dialog-shadow: rgba(0, 0, 0, 0.55);
-  --scrim: rgba(4, 8, 14, 0.72);
+  --scrim: hsla(var(--hue), 40%, 4%, 0.72);
   --mono: ui-monospace, 'DejaVu Sans Mono', monospace;
   font-family: 'DM Sans', Arial, sans-serif;
   color: var(--ink);
@@ -576,6 +633,7 @@ input.switch {
 }
 .drop-zone b {
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 .drop-zone small {
   color: var(--muted);
@@ -1147,6 +1205,7 @@ dialog::backdrop {
   width: 28px;
   height: 28px;
   border-radius: 50%;
+  background: var(--accent);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 .wipe-panel {

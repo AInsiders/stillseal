@@ -132,38 +132,31 @@ class Release(unittest.TestCase):
         self.call("encrypt", request, {"source": source, "out": out})
         self.assertGreater(out.stat().st_size, source.stat().st_size)
 
-    def test_vault_backup_password_categories_and_lock(self):
-        category = self.call("savePasswordCategory", {"name": "Accounts 🚆"})
-        item = self.call("savePassword", {"entry": {"title": "Mail", "categoryId": category,
-                            "username": "demo", "password": "private fixture!", "favorite": True,
-                            "notes": "secret note", "fields": [{"label": "Code", "value": "test"}]}})
+    def test_vault_backup_identities_and_lock(self):
         copy = self.root / "vault.ssvault"
         self.call("exportBackup", {"password": PASSWORD}, {"out": copy})
         data = copy.read_bytes()
-        for secret in (b"Mail", b"private fixture!", b"secret note"):
-            self.assertNotIn(secret, data)
+        self.assertNotIn(b"Recipient", data)
         self.service.vault.lock()
         with self.assertRaisesRegex(ValueError, "Unlock"):
+            self.call("generateKey", {"name": "After lock"})
+        with self.assertRaisesRegex(ValueError, "unavailable"):
             self.call("listPasswords")
         new = Service(self.root / "restored")
         self.addCleanup(new.vault.lock)
         with self.assertRaises(ValueError):
             new.run("importBackup", {"password": PASSWORD + "-bad"}, {"source": copy})
         new.run("importBackup", {"password": PASSWORD}, {"source": copy})
-        listing = new.run("listPasswords", {})
-        self.assertEqual(listing["categories"], [{"id": category, "name": "Accounts 🚆"}])
-        self.assertNotIn("password", listing["entries"][0])
-        self.assertEqual(new.run("getPassword", {"id": item})["password"], "private fixture!")
-        new.run("deletePasswordCategory", {"id": category})
-        self.assertEqual(new.run("getPassword", {"id": item})["categoryId"], "")
+        restored = {row["id"] for row in new.run("state", {})["identities"]}
+        self.assertEqual(restored, {self.first, self.second})
 
     def test_stale_edit_checks_and_public_qr(self):
         another = Service(self.root / "vault")
         self.addCleanup(another.vault.lock)
         another.run("unlockVault", {"password": PASSWORD})
-        self.call("savePasswordCategory", {"name": "Local"})
+        self.call("setAccent", {"accent": "green"})
         with self.assertRaisesRegex(ValueError, "changed"):
-            another.run("savePasswordCategory", {"name": "Stale"})
+            another.run("setAccent", {"accent": "red"})
         self.assertTrue(another.vault.status()["locked"])
         public = self.service.vault.public(self.first)
         parts = qr_parts(public)

@@ -22,13 +22,14 @@ def run():
     scheme.setSyntax(QWebEngineUrlScheme.Syntax.Host)
     scheme.setFlags(QWebEngineUrlScheme.Flag.SecureScheme)
     QWebEngineUrlScheme.registerScheme(scheme)
-    block_network_linux()
-    try:
-        socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    except PermissionError:
-        pass
-    else:
-        raise AssertionError("An offline socket was allowed")
+    if sys.platform == "linux":
+        block_network_linux()
+        try:
+            socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("An offline socket was allowed")
     app = QApplication([])
     app.styleHints().setColorScheme(Qt.ColorScheme.Dark)
     with tempfile.TemporaryDirectory(prefix="stillseal-gui-") as scratch:
@@ -78,6 +79,21 @@ def run():
             wait(lambda: js("document.querySelector('#vault-status').innerText.includes('Not set up')"), "native startup state")
             assert js("getComputedStyle(document.documentElement).colorScheme") == "dark"
             request("createVault", {"password": PASSWORD})
+            click("#nav-settings")
+            surfaces = []
+            for color in ("blue", "green", "red", "purple", "pink", "orange", "yellow"):
+                choice = f'.accent-choice[data-accent="{color}"]'
+                click(choice)
+                wait(lambda: js(f"document.querySelector('{choice}').getAttribute('aria-pressed') === 'true'"),
+                     color + " theme")
+                surfaces.append(js("""['html', '.sidebar', '.panel', '.accent-choice', 'dialog'].map(
+                    selector => getComputedStyle(document.querySelector(selector)).backgroundColor)"""))
+                paper = js("""document.querySelector('meta[name="theme-color"]').content""")
+                wait(lambda: window.page.backgroundColor().name() == paper, "desktop theme")
+                assert window.palette().window().color().name() == paper
+            assert all(len(set(colors)) == len(surfaces) for colors in zip(*surfaces))
+            assert js("""new Set(Array.from(document.querySelectorAll('.accent-swatch'),
+                el => getComputedStyle(el).backgroundColor)).size""") == len(surfaces)
             receiver = request("generateKey", {"name": "Recipient"})
             request("generateKey", {"name": "Other key"})
             click("#nav-encrypt")
@@ -109,24 +125,13 @@ def run():
             wait(lambda: visible("#result-text"), "explicit matching identity")
             assert js("document.querySelector('#result-text').value") == "Signed fixture text"
 
+            click("#copy-result")
+            wait(lambda: "BEGIN MLA ARCHIVE" not in app.clipboard().text()
+                 and app.clipboard().text() == "Signed fixture text", "native clipboard")
             click("#nav-vault")
-            click("#open-passwords")
-            click("#pm-new-category")
-            fill("#pm-category-name", "Travel")
-            click("#dialog-submit")
-            click("#pm-new")
-            fill("#pm-title", "Account fixture")
-            js("document.querySelector('#dialog details').open = true")
-            click("#pm-generate")
-            assert js("document.querySelector('#pm-entry-password').value.length") == 24
-            fill("#pm-entry-password", "clipboard fixture only")
-            click("#dialog-submit")
-            click("#pm-copy-0")
-            wait(lambda: app.clipboard().text() == "clipboard fixture only", "native clipboard")
-            click("#dialog-close")
+            assert not visible("#open-passwords")
             click("#lock-vault")
             wait(lambda: not app.clipboard().text(), "clipboard cleared on lock")
-            assert not visible("#open-passwords")
             window.resize(410, 720)
             app.processEvents()
             assert js("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")

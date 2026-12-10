@@ -24,6 +24,12 @@ IGNORE = shutil.ignore_patterns(
 )
 
 
+def replace_tree(src: Path, dest: Path) -> None:
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(src, dest, ignore=IGNORE)
+
+
 def pack(runtime: Path, engine: Path, output: Path, cc: str = "x86_64-w64-mingw32-gcc") -> None:
     output = output.resolve()
     if output.exists():
@@ -35,7 +41,7 @@ def pack(runtime: Path, engine: Path, output: Path, cc: str = "x86_64-w64-mingw3
         payload = work / "app"
         shutil.copytree(runtime, payload, ignore=IGNORE)
         for name in ("stillseal", "ui"):
-            shutil.copytree(ROOT / name, payload / name, dirs_exist_ok=True, ignore=IGNORE)
+            replace_tree(ROOT / name, payload / name)
         if (ROOT / "README.md").exists():
             shutil.copyfile(ROOT / "README.md", payload / "README.md")
         (payload / "bin").mkdir(exist_ok=True)
