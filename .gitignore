@@ -25,8 +25,12 @@ Stillseal-build/
 # Installers and APKs — attach on GitHub Releases, not in git
 StillSeal-Setup.exe
 StillSeal.apk
+Stillseal-Setup
 Stillseal-Setup-0.2.0.exe
 Stillseal-Android-0.2.0.apk
+Stillseal-Linux-*.tar.xz
+Stillseal-Linux-*.sha256
+Stillseal-Linux-*.BUILT-SHA256.txt
 
 # Duplicate source dump
 Stillseal-Source-0.2.0.zip

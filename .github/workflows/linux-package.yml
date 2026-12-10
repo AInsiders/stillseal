@@ -1,0 +1,83 @@
+name: Linux package
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - linux-package-0.2.0
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PIP_ROOT_USER_ACTION: ignore
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 python3-venv python3-pip python3-dev python3-tk \
+            xz-utils tar ca-certificates file binutils patchelf \
+            libgl1 libegl1 libnss3 libxkbcommon0 libxkbcommon-x11-0 \
+            libxcomposite1 libxrandr2 libxdamage1 libxi6 libxtst6 libxrender1 \
+            libxfixes3 libxcb1 libxcb-cursor0 libxcb-xinerama0 libdbus-1-3 \
+            libfontconfig1 libfreetype6 libglib2.0-0 libnspr4 libdrm2 libgbm1 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
+            libxcb-shape0 libxkbfile1
+          sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
+
+      - name: Build Linux archive and GUI installer
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/Stillseal-Source-0.2.0/Stillseal"
+          OUT="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.0-x86_64.tar.xz"
+          SUM="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.0-x86_64.sha256"
+          SETUP_OUT="$GITHUB_WORKSPACE/dist/Stillseal-Setup"
+          LOGO="$SRC/ui/assets/logo.png"
+          echo "kernel: $(uname -a)"
+          test -f "$SRC/bin/stillseal-engine"
+          chmod +x "$SRC/bin/stillseal-engine"
+          file "$SRC/bin/stillseal-engine"
+          python3 -m venv /tmp/stillseal-venv
+          /tmp/stillseal-venv/bin/pip install -r "$SRC/requirements.txt" pyinstaller
+          cd "$SRC"
+          /tmp/stillseal-venv/bin/python -m unittest tests.test_release tests.test_records
+          mkdir -p "$(dirname "$OUT")"
+          /tmp/stillseal-venv/bin/python "$SRC/tools/build_linux.py" "$OUT"
+          /tmp/stillseal-venv/bin/python "$SRC/tools/verify_linux_bundle.py" "$OUT" "$SRC/ui/app.js"
+          sha256sum "$OUT" | tee "$SUM"
+          rm -rf /tmp/stillseal-setup-build
+          /tmp/stillseal-venv/bin/pyinstaller --noconfirm --onefile --windowed --name Stillseal-Setup \
+            --add-data "$LOGO:." \
+            --distpath /tmp/stillseal-setup-build/dist --workpath /tmp/stillseal-setup-build/work \
+            --specpath /tmp/stillseal-setup-build "$SRC/tools/setup/stillseal_setup.py"
+          install -m 755 /tmp/stillseal-setup-build/dist/Stillseal-Setup "$SETUP_OUT"
+          file "$SETUP_OUT"
+          ls -lh "$OUT" "$SETUP_OUT" "$SUM"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: stillseal-linux-0.2.0
+          if-no-files-found: error
+          path: |
+            dist/Stillseal-Linux-0.2.0-x86_64.tar.xz
+            dist/Stillseal-Linux-0.2.0-x86_64.sha256
+            dist/Stillseal-Setup
+
+      - name: Attach Linux files to release v0.2.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v0.2.0 \
+            dist/Stillseal-Linux-0.2.0-x86_64.tar.xz \
+            dist/Stillseal-Setup \
+            --clobber --repo "${{ github.repository }}"
