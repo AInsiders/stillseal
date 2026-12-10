@@ -8,7 +8,7 @@ Installers are published on the [Releases](https://github.com/AInsiders/stillsea
 
 - **Windows:** [StillSeal-Setup.exe](https://github.com/AInsiders/stillseal/releases/latest/download/StillSeal-Setup.exe)
 - **Android:** [StillSeal.apk](https://github.com/AInsiders/stillseal/releases/latest/download/StillSeal.apk) — uninstall **Stillseal Rebuilt** first. This build uses a new signer and package `org.stillseal.rebuilt`.
-- **Linux:** The Linux installer will be attached when the Linux package is built.
+- **Linux:** [Stillseal-Setup](https://github.com/AInsiders/stillseal/releases/latest/download/Stillseal-Setup) graphical installer and [Stillseal-Linux-0.2.0-x86_64.tar.xz](https://github.com/AInsiders/stillseal/releases/latest/download/Stillseal-Linux-0.2.0-x86_64.tar.xz). Needs glibc 2.39 or later and `libseccomp2`. Download both files into the same folder, then run `Stillseal-Setup`.
 
 ## Source
 
