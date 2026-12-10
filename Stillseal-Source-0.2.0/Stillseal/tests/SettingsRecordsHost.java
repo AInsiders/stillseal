@@ -1,0 +1,49 @@
+package org.stillseal.app;
+
+import org.json.JSONObject;
+
+/** Exercises SettingsRecords with disposable in-memory vault payloads. */
+public final class SettingsRecordsHost {
+  private static void need(boolean value, String detail) {
+    if (!value) throw new AssertionError(detail);
+  }
+
+  public static void main(String[] args) throws Exception {
+    JSONObject empty = new JSONObject().put("identities", new JSONObject()).put("contacts", new JSONObject());
+    PasswordRecords.validateState(empty);
+    need(SettingsRecords.accentOf(empty).equals("blue"), "missing theme is blue");
+
+    JSONObject themed = new JSONObject(empty.toString())
+        .put("settings", new JSONObject().put("accent", "green"));
+    PasswordRecords.validateState(themed);
+    need(SettingsRecords.accentOf(themed).equals("green"), "green persists");
+
+    JSONObject status = new JSONObject();
+    SettingsRecords.attachStatus(status, themed);
+    need(status.getString("accent").equals("green"), "status accent");
+
+    JSONObject dest = new JSONObject(empty.toString());
+    SettingsRecords.copySettings(dest, themed);
+    PasswordRecords.validateState(dest);
+    need(SettingsRecords.accentOf(dest).equals("green"), "copied into backup payload");
+
+    SettingsRecords.capture(themed);
+    JSONObject merged = new JSONObject(empty.toString());
+    SettingsRecords.applyCaptured(merged);
+    need(SettingsRecords.accentOf(merged).equals("green"), "identity backup restore");
+
+    JSONObject data = new JSONObject().put("accent", "purple");
+    SettingsRecords.operate(empty, "setAccent", data);
+    PasswordRecords.validateState(empty);
+    need(SettingsRecords.accentOf(empty).equals("purple"), "setAccent");
+
+    try {
+      SettingsRecords.requireWipe("wipe me");
+      throw new AssertionError("lowercase wipe accepted");
+    } catch (Exception expected) {
+      need(expected.getMessage().contains("WIPE ME"), "wipe phrase message");
+    }
+    SettingsRecords.requireWipe("WIPE ME");
+    System.out.println("SettingsRecords host checks passed.");
+  }
+}

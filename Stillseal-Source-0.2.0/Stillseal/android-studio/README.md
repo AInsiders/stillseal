@@ -1,6 +1,10 @@
 # StillSeal Android Studio project
 
-Open **this folder** in Android Studio (`File > Open`). Wait for Gradle sync. Select the **app** module and the emulator (Pixel_Chat_Test). Press **Run**.
+Open **this folder** (`Stillseal/android-studio`) in Android Studio with **File > Open**. Wait for Gradle sync. Select the **app** module and the emulator (Pixel_Chat_Test). Press **Run**.
+
+If you already have the `android` apktool folder open, **File > Sync Project with Gradle Files** also works: that folder is a Gradle entry that uses this same `:app` module.
+
+This project uses **Android Gradle Plugin 9.2.1** and **Gradle 9.4.1** (the same pair Android Studio 2026.1.2 syncs for other apps on this machine).
 
 ## Run / Play
 

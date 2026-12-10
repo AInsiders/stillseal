@@ -1,16 +1,48 @@
 import java.io.ByteArrayOutputStream
 import java.time.Duration
 import java.util.Properties
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
 
 plugins {
     id("com.android.application")
 }
 
-val localProps = Properties()
-val localFile = rootProject.file("local.properties")
-if (localFile.isFile) {
-    localFile.inputStream().use { localProps.load(it) }
+abstract class InjectedExecOps @Inject constructor(
+    val execOps: ExecOperations,
+)
+
+val execOps = objects.newInstance(InjectedExecOps::class.java).execOps
+
+fun findStillsealRoot(): File {
+    var dir: File? = rootProject.projectDir
+    repeat(5) {
+        val current = dir ?: return rootProject.projectDir.parentFile
+        val android = current.resolve("android")
+        val studio = current.resolve("android-studio")
+        if (android.isDirectory && (studio.isDirectory || current.resolve("ui").isDirectory)) {
+            return current
+        }
+        dir = current.parentFile
+    }
+    return rootProject.projectDir.parentFile
 }
+
+val stillsealRoot = findStillsealRoot()
+val androidDir = stillsealRoot.resolve("android")
+val androidStudioDir = stillsealRoot.resolve("android-studio")
+val originalApk = androidDir.resolve("original-0.1.3.apk")
+val rebuildScript = listOf(
+    androidStudioDir.resolve("rebuild_unsigned.py"),
+    rootProject.file("rebuild_unsigned.py"),
+).firstOrNull { it.isFile } ?: androidStudioDir.resolve("rebuild_unsigned.py")
+
+val localProps = Properties()
+listOf(
+    rootProject.file("local.properties"),
+    androidStudioDir.resolve("local.properties"),
+    androidDir.resolve("local.properties"),
+).firstOrNull { it.isFile }?.inputStream()?.use { localProps.load(it) }
 
 fun localOrEnv(key: String, env: String): String? =
     localProps.getProperty(key)?.takeIf { it.isNotBlank() }
@@ -21,10 +53,6 @@ val sdkDir = localProps.getProperty("sdk.dir")
     ?: System.getenv("ANDROID_HOME")
     ?: "${System.getProperty("user.home")}/AppData/Local/Android/Sdk"
 
-val stillsealRoot = rootProject.projectDir.parentFile
-val androidDir = stillsealRoot.resolve("android")
-val originalApk = androidDir.resolve("original-0.1.3.apk")
-val rebuildScript = rootProject.file("rebuild_unsigned.py")
 val unsignedApkProvider = layout.buildDirectory.file("stillseal/stillseal-unsigned.apk")
 val windows = System.getProperty("os.name").contains("Windows", ignoreCase = true)
 
@@ -77,8 +105,8 @@ android {
         applicationId = "org.stillseal.rebuilt"
         minSdk = 30
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.2"
+        versionCode = 3
+        versionName = "0.2.3"
     }
     signingConfigs {
         named("debug") {
@@ -138,11 +166,17 @@ val rebuildUnsigned = tasks.register<Exec>("rebuildStillsealUnsigned") {
     inputs.file(rebuildScript)
     inputs.file(originalApk)
     inputs.file(apktoolJar)
-    inputs.dir(androidDir.resolve("src"))
-    inputs.dir(androidDir.resolve("stubs"))
-    inputs.file(androidDir.resolve("apply_patches.py"))
-    inputs.file(androidDir.resolve("apply_filename_patches.py"))
-    inputs.dir(stillsealRoot.resolve("ui"))
+    listOf(
+        androidDir.resolve("src"),
+        androidDir.resolve("stubs"),
+        stillsealRoot.resolve("ui"),
+    ).forEach { dir ->
+        if (dir.isDirectory) inputs.dir(dir)
+    }
+    val applyPatches = androidDir.resolve("apply_patches.py")
+    val applyFilename = androidDir.resolve("apply_filename_patches.py")
+    if (applyPatches.isFile) inputs.file(applyPatches)
+    if (applyFilename.isFile) inputs.file(applyFilename)
     outputs.file(unsignedApkProvider)
     timeout.set(Duration.ofMinutes(12))
     doFirst {
@@ -228,7 +262,7 @@ fun writeStillsealApk(dest: File, variantName: String) {
     if (ks != null && !ks.isFile && variantName.contains("debug", ignoreCase = true)) {
         ks.parentFile.mkdirs()
         val keytool = File(System.getProperty("java.home"), if (windows) "bin/keytool.exe" else "bin/keytool")
-        exec {
+        execOps.exec {
             commandLine(
                 keytool.absolutePath,
                 "-genkeypair",
@@ -266,12 +300,12 @@ fun writeStillsealApk(dest: File, variantName: String) {
         "--out", signedTmp.absolutePath,
         unsigned.absolutePath,
     )
-    exec {
+    execOps.exec {
         commandLine(args)
         environment("STILLSEAL_KS_PASS", signing.storePassword)
         environment("STILLSEAL_KEY_PASS", signing.keyPassword)
     }
-    exec {
+    execOps.exec {
         commandLine(signerPrefix() + listOf("verify", "--verbose", signedTmp.absolutePath))
     }
     signedTmp.copyTo(dest, overwrite = true)
@@ -288,29 +322,27 @@ fun apkFilesFrom(task: Task): List<File> =
         }
     }
 
-tasks.configureEach {
-    if (name == "packageDebug" || name == "packageRelease") {
-        val variantName = if (name.endsWith("Release")) "release" else "debug"
-        dependsOn(rebuildUnsigned)
-        inputs.file(unsignedApkProvider)
-        doLast {
-            val apks = apkFilesFrom(this)
-            val dests = apks.ifEmpty {
-                val fallback = layout.buildDirectory.get().asFile.resolve("outputs/apk/$variantName/app-$variantName.apk")
-                listOf(fallback)
-            }
-            dests.forEach { writeStillsealApk(it, variantName) }
-            val published = layout.buildDirectory.get().asFile.resolve("outputs/apk/$variantName/app-$variantName.apk")
-            if (dests.none { it.canonicalFile == published.canonicalFile } && dests.isNotEmpty()) {
-                writeStillsealApk(published, variantName)
-            }
+tasks.matching { it.name == "packageDebug" || it.name == "packageRelease" }.configureEach {
+    val variantName = if (name.endsWith("Release")) "release" else "debug"
+    dependsOn(rebuildUnsigned)
+    inputs.file(unsignedApkProvider)
+    doLast {
+        val apks = apkFilesFrom(this)
+        val dests = apks.ifEmpty {
+            val fallback = layout.buildDirectory.get().asFile.resolve("outputs/apk/$variantName/app-$variantName.apk")
+            listOf(fallback)
+        }
+        dests.forEach { writeStillsealApk(it, variantName) }
+        val published = layout.buildDirectory.get().asFile.resolve("outputs/apk/$variantName/app-$variantName.apk")
+        if (dests.none { it.canonicalFile == published.canonicalFile } && dests.isNotEmpty()) {
+            writeStillsealApk(published, variantName)
         }
     }
 }
 
 fun adbOutput(vararg args: String): Pair<Int, String> {
     val stdout = ByteArrayOutputStream()
-    val result = exec {
+    val result = execOps.exec {
         commandLine(listOf(adbExe.absolutePath) + args.toList())
         standardOutput = stdout
         errorOutput = stdout
@@ -345,16 +377,14 @@ fun resolveInstallSerial(): String {
     return preferredSerial
 }
 
-tasks.configureEach {
-    if (name == "bundle" || name == "bundleDebug" || name == "bundleRelease") {
-        enabled = false
-        doFirst {
-            error("StillSeal is packaged as an APK via apktool. Use Build > Generate Signed Bundle / APK and choose APK.")
-        }
+tasks.matching { it.name == "bundle" || it.name == "bundleDebug" || it.name == "bundleRelease" }.configureEach {
+    enabled = false
+    doFirst {
+        error("StillSeal is packaged as an APK via apktool. Use Build > Generate Signed Bundle / APK and choose APK.")
     }
 }
 
-tasks.matching { it.name.startsWith("install") }.configureEach {
+tasks.matching { it.name == "installDebug" || it.name == "installRelease" }.configureEach {
     doFirst {
         val serial = resolveInstallSerial()
         val variantFolder = if (name.contains("Release", ignoreCase = true)) "release" else "debug"

@@ -15,6 +15,10 @@ def main() -> None:
     source_bytes = args.source.read_bytes()
     if b"shredOriginal" not in source_bytes:
         raise SystemExit("source ui/app.js is missing shredOriginal")
+    if b"wipeVault" not in source_bytes or b"WIPE ME" not in source_bytes:
+        raise SystemExit("source ui/app.js is missing Settings wipe")
+    if b"setAccent" not in source_bytes:
+        raise SystemExit("source ui/app.js is missing accent settings")
     want = hashlib.sha256(source_bytes).hexdigest()
     with tarfile.open(args.archive, "r:xz") as bundle:
         hits = [
@@ -32,6 +36,7 @@ def main() -> None:
         raise SystemExit("ui/app.js does not match the source tree")
     print("UI_APP_JS_MATCH")
     print("SHRED_UI_PRESENT")
+    print("SETTINGS_UI_PRESENT")
 
 
 if __name__ == "__main__":

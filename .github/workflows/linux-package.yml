@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - linux-package-0.2.1
+      - linux-package-0.2.3
 
 permissions:
   contents: read
@@ -57,8 +57,8 @@ jobs:
         run: |
           set -euo pipefail
           SRC="$GITHUB_WORKSPACE/Stillseal-Source-0.2.0/Stillseal"
-          OUT="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.1-x86_64.tar.xz"
-          SUM="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.1-x86_64.sha256"
+          OUT="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.3-x86_64.tar.xz"
+          SUM="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.3-x86_64.sha256"
           SETUP_OUT="$GITHUB_WORKSPACE/dist/Stillseal-Setup"
           INFO="$GITHUB_WORKSPACE/dist/linux-build-info.txt"
           LOGO="$SRC/ui/assets/logo.png"
@@ -89,7 +89,7 @@ jobs:
           python3 -m venv /tmp/stillseal-venv
           /tmp/stillseal-venv/bin/pip install -r "$SRC/requirements.txt" pyinstaller
           cd "$SRC"
-          /tmp/stillseal-venv/bin/python -m unittest tests.test_release tests.test_records tests.test_shred
+          /tmp/stillseal-venv/bin/python -m unittest tests.test_release tests.test_records tests.test_shred tests.test_settings tests.test_folder_zip
           /tmp/stillseal-venv/bin/python "$SRC/tools/build_linux.py" "$OUT"
           /tmp/stillseal-venv/bin/python "$SRC/tools/verify_linux_bundle.py" "$OUT" "$SRC/ui/app.js"
           sha256sum "$OUT" | tee "$SUM"
@@ -105,10 +105,10 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: stillseal-linux-0.2.1
+          name: stillseal-linux-0.2.3
           if-no-files-found: error
           path: |
-            dist/Stillseal-Linux-0.2.1-x86_64.tar.xz
-            dist/Stillseal-Linux-0.2.1-x86_64.sha256
+            dist/Stillseal-Linux-0.2.3-x86_64.tar.xz
+            dist/Stillseal-Linux-0.2.3-x86_64.sha256
             dist/Stillseal-Setup
             dist/linux-build-info.txt

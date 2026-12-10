@@ -61,6 +61,8 @@
       '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
     drive:
       '<path d="M5 5h14l3 10v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-3zM2 15h20m-6 2.5h.1m3 0h.1"/>',
+    settings:
+      '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2m0 12.6v2.2M5.6 5.6l1.6 1.6m9.6 9.6 1.6 1.6M3.5 12h2.2m12.6 0h2.2M5.6 18.4l1.6-1.6m9.6-9.6 1.6-1.6"/>',
   };
   const icon = (key, size = 18) =>
     '<svg class="icon" aria-hidden="true" width="' +
@@ -75,6 +77,98 @@
     decrypt: 'Decrypt',
     vault: 'Key Vault',
     contacts: 'Contacts',
+    settings: 'Settings',
+  };
+  const ACCENTS = {
+    blue: {
+      label: 'Blue',
+      accent: '#0092ff',
+      hover: '#1fc2fc',
+      ink: '#041018',
+      focus: '#5ad4ff',
+      brand: '#12344e',
+      soft: '#102433',
+      softLine: '#3f769c',
+    },
+    green: {
+      label: 'Green',
+      accent: '#22c55e',
+      hover: '#4ade80',
+      ink: '#041018',
+      focus: '#86efac',
+      brand: '#143322',
+      soft: '#10281a',
+      softLine: '#2e8a55',
+    },
+    red: {
+      label: 'Red',
+      accent: '#ff5c57',
+      hover: '#ff8580',
+      ink: '#140808',
+      focus: '#ffb4ad',
+      brand: '#3e1c1c',
+      soft: '#281414',
+      softLine: '#a05050',
+    },
+    purple: {
+      label: 'Purple',
+      accent: '#a855f7',
+      hover: '#c084fc',
+      ink: '#0c0814',
+      focus: '#d8b4fe',
+      brand: '#2a1a3e',
+      soft: '#1c1428',
+      softLine: '#7c5aa0',
+    },
+    pink: {
+      label: 'Pink',
+      accent: '#f472b6',
+      hover: '#f9a8d4',
+      ink: '#140810',
+      focus: '#fbcfe8',
+      brand: '#3e1a30',
+      soft: '#28141f',
+      softLine: '#a05a80',
+    },
+    orange: {
+      label: 'Orange',
+      accent: '#f97316',
+      hover: '#fb923c',
+      ink: '#140a04',
+      focus: '#fdba74',
+      brand: '#3e2614',
+      soft: '#28180e',
+      softLine: '#a07040',
+    },
+    yellow: {
+      label: 'Yellow',
+      accent: '#eab308',
+      hover: '#facc15',
+      ink: '#141004',
+      focus: '#fde047',
+      brand: '#3a3210',
+      soft: '#241e0c',
+      softLine: '#9a8430',
+    },
+  };
+  const applyAccent = (name) => {
+    const key = name in ACCENTS ? name : 'blue';
+    const chosen = ACCENTS[key];
+    const root = document.documentElement;
+    root.dataset.accent = key;
+    const s = root.style;
+    s.setProperty('--accent', chosen.accent);
+    s.setProperty('--accent-hover', chosen.hover);
+    s.setProperty('--accent-ink', chosen.ink);
+    s.setProperty('--focus', chosen.focus);
+    s.setProperty('--brand', chosen.brand);
+    s.setProperty('--soft', chosen.soft);
+    s.setProperty('--soft-line', chosen.softLine);
+    const n = parseInt(chosen.accent.slice(1), 16);
+    s.setProperty(
+      '--tap',
+      'rgba(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', 0.18)',
+    );
   };
   const fresh = () => ({
     mode: 'text',
@@ -173,6 +267,8 @@
       detailId = '';
       job = null;
     }
+    if (next.unlocked) applyAccent(next.accent || 'blue');
+    else if (!next.exists) applyAccent('blue');
     const changed = JSON.stringify(vault) !== JSON.stringify(next);
     vault = next;
     known = true;
@@ -498,6 +594,35 @@
       '</div>'
     );
   }
+  function settingsPage() {
+    if (!vault.unlocked) return vaultGate();
+    const current = document.documentElement.dataset.accent || vault.accent || 'blue';
+    const swatches = Object.entries(ACCENTS)
+      .map(
+        ([id, theme]) =>
+          '<button type="button" class="accent-choice" data-accent="' +
+          esc(id) +
+          '" aria-pressed="' +
+          (id === current ? 'true' : 'false') +
+          '"><span class="accent-swatch" style="background:' +
+          esc(theme.accent) +
+          '"></span><span>' +
+          esc(theme.label) +
+          '</span></button>',
+      )
+      .join('');
+    return (
+      '<section class="panel list-card"><div class="list-head"><h2>Accent color</h2></div>' +
+      '<p>Highlights, buttons, links, focus rings, and the progress bar use this color. The dark background stays the same. The choice is stored in your encrypted key backup.</p>' +
+      '<div class="accent-picker" role="group" aria-label="Accent color">' +
+      swatches +
+      '</div></section>' +
+      '<section class="panel list-card wipe-panel"><div class="list-head"><h2>Wipe database</h2></div>' +
+      '<p>Removes identities, contacts, passwords, and other vault data stored on this device. This cannot be undone, except by restoring a backup you already exported.</p>' +
+      btn('wipe-vault', 'Wipe local database', null, 'danger') +
+      '</section>'
+    );
+  }
   function contactsPage() {
     if (!vault.unlocked) return vaultGate(true);
     const contacts = vault.contacts;
@@ -558,7 +683,11 @@
         : '';
     $('page-content').innerHTML = page === 'vault'
       ? vaultPage()
-      : page === 'contacts' ? contactsPage() : workspace();
+      : page === 'contacts'
+        ? contactsPage()
+        : page === 'settings'
+          ? settingsPage()
+          : workspace();
     if ($('source-text')) {
       $('source-text').value = draft[page].text;
       setCount();
@@ -670,7 +799,12 @@
           ))
             input.disabled = false;
         }
-          if (form === $('dialog-form')) qrScanner?.update();
+        if (form === $('dialog-form')) {
+          qrScanner?.update();
+          const phrase = $('wipe-phrase');
+          const submit = $('dialog-submit');
+          if (phrase && submit) submit.disabled = phrase.value !== 'WIPE ME';
+        }
       }
     };
 
@@ -1015,6 +1149,41 @@
       },
     });
   }
+  function wipeDatabase() {
+    modal({
+      title: 'Wipe local database?',
+      description:
+        'This removes identities, contacts, passwords, and vault data on this device. It cannot be undone, except by restoring a backup you already exported.',
+      body: field(
+        'wipe-phrase',
+        'Type WIPE ME to confirm',
+        'text',
+        'required autocomplete="off" spellcheck="false" autocapitalize="off"',
+      ),
+      confirm: 'Wipe database',
+      submit: async (data) => {
+        if (data['wipe-phrase'] !== 'WIPE ME')
+          throw Error('Type WIPE ME to confirm.');
+        await bridge('wipeVault', { confirm: data['wipe-phrase'] });
+        applyAccent('blue');
+        await update();
+        closeModal();
+        changePage('vault');
+        toast('Local database wiped.');
+      },
+    });
+    const phrase = $('wipe-phrase');
+    const submit = $('dialog-submit');
+    if (submit) {
+      submit.classList.remove('primary');
+      submit.classList.add('danger');
+      submit.disabled = true;
+    }
+    const sync = () => {
+      if (submit && phrase) submit.disabled = phrase.value !== 'WIPE ME';
+    };
+    phrase?.addEventListener('input', sync);
+  }
   function hardware(operation) {
     const removing = operation === 'disableHardware';
     const unlocking = operation === 'unlockHardware';
@@ -1279,6 +1448,16 @@
       changePage(ds.nav);
       return;
     }
+    if (ds.accent) {
+      if (job || !vault.unlocked) return;
+      applyAccent(ds.accent);
+      document.querySelectorAll('[data-accent]').forEach((el) => {
+        el.setAttribute('aria-pressed', String(el.dataset.accent === ds.accent));
+      });
+      await bridge('setAccent', { accent: ds.accent });
+      await update();
+      return;
+    }
     if (ds.mode) {
       const d = draft[page];
       d.mode = ds.mode;
@@ -1397,6 +1576,9 @@
         await bridge('lockVault');
         await update();
         toast('Vault locked.');
+        break;
+      case 'wipe-vault':
+        wipeDatabase();
         break;
       case 'pick-input':
         await pickSource();

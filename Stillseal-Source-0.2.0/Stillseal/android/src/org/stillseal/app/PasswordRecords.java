@@ -102,8 +102,13 @@ final class PasswordRecords {
   }
 
   static void validateState(JSONObject state) throws Exception {
-    if (state.optJSONObject("identities") == null || state.optJSONObject("contacts") == null
-        || state.length() != (state.has(MEMBER) ? 3 : 2)) throw bad();
+    if (state.optJSONObject("identities") == null || state.optJSONObject("contacts") == null)
+      throw bad();
+    int expected = 2;
+    if (state.has(MEMBER)) expected++;
+    if (state.has(SettingsRecords.MEMBER)) expected++;
+    if (state.length() != expected) throw bad();
+    SettingsRecords.validate(state);
     JSONObject manager = read(state);
     JSONArray categories = manager.getJSONArray("categories");
     JSONArray entries = manager.getJSONArray("entries");

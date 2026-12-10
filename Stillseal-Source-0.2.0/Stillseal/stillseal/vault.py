@@ -24,6 +24,10 @@ PASSWORD_LIMIT = 1_000_000
 FORMAT = "stillseal-vault/1"
 ALGORITHMS = ("A256KW", "A256GCM")
 ID = re.compile(r"[0-9A-F]{64}")
+SETTINGS = "settings"
+ACCENTS = ("blue", "green", "red", "purple", "pink", "orange", "yellow")
+DEFAULT_ACCENT = "blue"
+WIPE_PHRASE = "WIPE ME"
 
 
 class VaultError(ValueError):
@@ -143,8 +147,10 @@ def _state(raw, password):
         if len(master) != 32:
             raise ValueError
         state = _bounded_object(_open(token, master, _payload_header(outer)), 4)
-        if set(state) not in ({"identities", "contacts"}, {"identities", "contacts", "passwordManager"}):
+        extra = set(state) - {"identities", "contacts"}
+        if extra - {"passwordManager", SETTINGS} or not {"identities", "contacts"} <= set(state):
             raise ValueError
+        _settings_record(state)
         if "passwordManager" in state:
             passwords.validate(_password_records(state))
         if len(set(state["identities"]) | set(state["contacts"])) > 128:
@@ -176,6 +182,25 @@ def _password_records(state):
         raise VaultError("The password collection exceeds its size limit.")
     # Android stores this record as a string inside the authenticated payload.
     return _bounded_object(raw.encode("utf-8"), 5)
+
+
+def _settings_record(state):
+    raw = state.get(SETTINGS)
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) != {"accent"}:
+        raise ValueError
+    accent = raw["accent"]
+    if not isinstance(accent, str) or accent not in ACCENTS:
+        raise ValueError
+    return {"accent": accent}
+
+
+def accent_of(state):
+    record = state.get(SETTINGS) if isinstance(state, dict) else None
+    if isinstance(record, dict) and record.get("accent") in ACCENTS:
+        return record["accent"]
+    return DEFAULT_ACCENT
 
 
 @contextmanager
@@ -273,9 +298,10 @@ class Vault:
                         for ident, row in self._data[group].items()]
             return {"exists": self.path.exists(), "locked": locked, "unlocked": not locked,
                     "identities": rows("identities"), "contacts": rows("contacts"), "idleMinutes": 5,
+                    "accent": DEFAULT_ACCENT if locked else accent_of(self._data),
                     "hardware": {"available": False, "enrolled": False,
                                  "reason": "Device-bound unlock is available in the Android build."},
-                    "version": "0.2.1"}
+                    "version": "0.2.3"}
 
     def _commit(self, data):
         encoded = _pack(self._header, data, self._master)
@@ -373,7 +399,12 @@ class Vault:
     def backup(self, out, password, ident=None):
         with self._mutex:
             self.require()
-            data = self._data if ident is None else {"contacts": {}, "identities": {ident: self._row("identities", ident)}}
+            if ident is None:
+                data = self._data
+            else:
+                data = {"contacts": {}, "identities": {ident: self._row("identities", ident)}}
+                if SETTINGS in self._data:
+                    data[SETTINGS] = deepcopy(self._data[SETTINGS])
             if password:
                 header, master = _new(password)
             else:
@@ -395,10 +426,31 @@ class Vault:
                 raise VaultError("This key is already saved.")
             merged = deepcopy(self._data)
             merged["identities"][ident] = row
+            if SETTINGS in data:
+                merged[SETTINGS] = deepcopy(data[SETTINGS])
             if len(set(merged["identities"]) | set(merged["contacts"])) > 128:
                 raise VaultError("The vault holds 128 keys.")
             self._commit(merged)
             return ident
+
+    def set_accent(self, accent):
+        if not isinstance(accent, str) or accent not in ACCENTS:
+            raise VaultError("Choose a supported accent color.")
+        with self._mutex:
+            self.require()
+            data = deepcopy(self._data)
+            data[SETTINGS] = {"accent": accent}
+            self._commit(data)
+
+    def wipe(self, confirm):
+        if confirm != WIPE_PHRASE:
+            raise VaultError("Type WIPE ME to wipe this vault.")
+        with self._mutex:
+            self.require()
+            with _file_lock(self.guard):
+                if self.path.exists():
+                    self.path.unlink()
+            self.lock()
 
     def password(self, op, data):
         with self._mutex:

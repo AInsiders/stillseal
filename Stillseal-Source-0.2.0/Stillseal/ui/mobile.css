@@ -8,7 +8,7 @@ body {
 }
 button {
   touch-action: manipulation;
-  -webkit-tap-highlight-color: rgba(0, 146, 255, 0.18);
+  -webkit-tap-highlight-color: var(--tap);
 }
 .primary,
 .secondary,
@@ -136,7 +136,7 @@ dialog {
   }
   nav {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
   }
   .nav-item {
@@ -149,8 +149,8 @@ dialog {
     padding: 4px 2px;
     border-radius: 9px;
     text-align: center;
-    font-size: 11px;
-    line-height: 16px;
+    font-size: 10px;
+    line-height: 15px;
     letter-spacing: 0.05px;
     font-weight: 580;
   }

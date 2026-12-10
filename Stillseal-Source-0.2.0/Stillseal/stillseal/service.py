@@ -105,6 +105,10 @@ class Service:
                 return {"path": str(paths["out"])}
             case "importBackup" | "importIdentityBackup":
                 return v.restore(paths["source"], data.get("password"), merge=op == "importIdentityBackup")
+            case "setAccent":
+                v.set_accent(data.get("accent"))
+            case "wipeVault":
+                v.wipe(data.get("confirm"))
             case "saveText":
                 v.touch()
                 if not v.status()["unlocked"]:

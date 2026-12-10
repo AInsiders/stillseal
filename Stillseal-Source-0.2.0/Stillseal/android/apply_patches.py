@@ -166,6 +166,75 @@ with vault.open("a") as out:
     monitor-exit p0
     throw v0
 .end method
+
+.method public declared-synchronized settingsOp(Ljava/lang/String;Lorg/json/JSONObject;)Ljava/lang/Object;
+    .locals 3
+    monitor-enter p0
+    :settings_begin
+    const-string v0, "wipeVault"
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :settings_records
+    const-string v0, "confirm"
+    invoke-virtual {p2, v0}, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    invoke-virtual {p0, v0}, Lorg/stillseal/app/Vault;->wipe(Ljava/lang/String;)V
+    sget-object v2, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
+    goto :settings_complete
+    :settings_records
+    invoke-direct {p0}, Lorg/stillseal/app/Vault;->require()V
+    iget-object v0, p0, Lorg/stillseal/app/Vault;->state:Lorg/json/JSONObject;
+    invoke-static {p1}, Lorg/stillseal/app/SettingsRecords;->writes(Ljava/lang/String;)Z
+    move-result v1
+    if-eqz v1, :settings_operate
+    invoke-static {v0}, Lorg/stillseal/app/Vault;->copy(Lorg/json/JSONObject;)Lorg/json/JSONObject;
+    move-result-object v0
+    :settings_operate
+    invoke-static {v0, p1, p2}, Lorg/stillseal/app/SettingsRecords;->operate(Lorg/json/JSONObject;Ljava/lang/String;Lorg/json/JSONObject;)Ljava/lang/Object;
+    move-result-object v2
+    if-eqz v1, :settings_complete
+    iget-object v1, p0, Lorg/stillseal/app/Vault;->header:Lorg/json/JSONObject;
+    invoke-direct {p0, v0, v1}, Lorg/stillseal/app/Vault;->commit(Lorg/json/JSONObject;Lorg/json/JSONObject;)V
+    :settings_complete
+    :settings_end
+    .catchall {:settings_begin .. :settings_end} :settings_error
+    monitor-exit p0
+    return-object v2
+    :settings_error
+    move-exception v0
+    monitor-exit p0
+    throw v0
+.end method
+
+.method public declared-synchronized wipe(Ljava/lang/String;)V
+    .locals 2
+    monitor-enter p0
+    :wipe_begin
+    invoke-direct {p0}, Lorg/stillseal/app/Vault;->require()V
+    invoke-static {p1}, Lorg/stillseal/app/SettingsRecords;->requireWipe(Ljava/lang/String;)V
+    iget-object v0, p0, Lorg/stillseal/app/Vault;->file:Ljava/io/File;
+    invoke-virtual {v0}, Ljava/io/File;->delete()Z
+    invoke-virtual {v0}, Ljava/io/File;->exists()Z
+    move-result v1
+    if-eqz v1, :wipe_removed
+    const-string v0, "StillSeal could not remove the local vault."
+    invoke-static {v0}, Lorg/stillseal/app/Vault;->bad(Ljava/lang/String;)Ljava/io/IOException;
+    move-result-object v0
+    throw v0
+    :wipe_removed
+    const/4 v1, 0x0
+    iput-boolean v1, p0, Lorg/stillseal/app/Vault;->headerRead:Z
+    iput-boolean v1, p0, Lorg/stillseal/app/Vault;->hasDevice:Z
+    invoke-virtual {p0}, Lorg/stillseal/app/Vault;->lock()V
+    :wipe_end
+    .catchall {:wipe_begin .. :wipe_end} :wipe_error
+    monitor-exit p0
+    return-void
+    :wipe_error
+    move-exception v0
+    monitor-exit p0
+    throw v0
+.end method
 """)
 replace(vault, """    invoke-virtual {p0}, Lorg/json/JSONObject;->length()I
 
@@ -194,12 +263,74 @@ replace(vault, """    invoke-static {p1, p2}, Lorg/stillseal/app/Vault;->openBac
     move-result v0
     if-nez v0, :cond_1
 
+    invoke-static {p1}, Lorg/stillseal/app/SettingsRecords;->capture(Lorg/json/JSONObject;)V
+
     const-string p2, "identities" """.rstrip())
+replace(
+    vault,
+    """    invoke-virtual {v1, p1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 495
+    invoke-static {p2, v0}, Lorg/stillseal/app/Vault;->portable(Ljava/lang/String;Lorg/json/JSONObject;)[B""",
+    """    invoke-virtual {v1, p1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 495
+    iget-object v1, p0, Lorg/stillseal/app/Vault;->state:Lorg/json/JSONObject;
+    invoke-static {v0, v1}, Lorg/stillseal/app/SettingsRecords;->copySettings(Lorg/json/JSONObject;Lorg/json/JSONObject;)V
+    invoke-static {p2, v0}, Lorg/stillseal/app/Vault;->portable(Ljava/lang/String;Lorg/json/JSONObject;)[B""",
+)
+replace(
+    vault,
+    """    invoke-virtual {v1, p1, p2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 523
+    iget-object p2, p0, Lorg/stillseal/app/Vault;->header:Lorg/json/JSONObject;
+
+    invoke-direct {p0, v0, p2}, Lorg/stillseal/app/Vault;->commit(Lorg/json/JSONObject;Lorg/json/JSONObject;)V""",
+    """    invoke-virtual {v1, p1, p2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 523
+    invoke-static {v0}, Lorg/stillseal/app/SettingsRecords;->applyCaptured(Lorg/json/JSONObject;)V
+    iget-object p2, p0, Lorg/stillseal/app/Vault;->header:Lorg/json/JSONObject;
+
+    invoke-direct {p0, v0, p2}, Lorg/stillseal/app/Vault;->commit(Lorg/json/JSONObject;Lorg/json/JSONObject;)V""",
+)
+replace(
+    vault,
+    """    .line 342
+    :cond_5
+    monitor-exit p0
+
+    return-object v0
+
+    :goto_5
+    :try_start_3
+    monitor-exit p0""",
+    """    .line 342
+    :cond_5
+    iget-object v1, p0, Lorg/stillseal/app/Vault;->state:Lorg/json/JSONObject;
+    invoke-static {v0, v1}, Lorg/stillseal/app/SettingsRecords;->attachStatus(Lorg/json/JSONObject;Lorg/json/JSONObject;)V
+    monitor-exit p0
+
+    return-object v0
+
+    :goto_5
+    :try_start_3
+    monitor-exit p0""",
+)
 replace(bridge, """    packed-switch v10, :pswitch_data_0
 
     .line 625""", """    packed-switch v10, :pswitch_data_0
 
     iget-object v5, p1, Lorg/stillseal/app/AppBridge$Job;->op:Ljava/lang/String;
+    invoke-static {v5}, Lorg/stillseal/app/SettingsRecords;->handles(Ljava/lang/String;)Z
+    move-result v6
+    if-eqz v6, :try_passwords
+    iget-object p0, p0, Lorg/stillseal/app/AppBridge;->vault:Lorg/stillseal/app/Vault;
+    invoke-virtual {p0, v5, v3}, Lorg/stillseal/app/Vault;->settingsOp(Ljava/lang/String;Lorg/json/JSONObject;)Ljava/lang/Object;
+    move-result-object p0
+    return-object p0
+    :try_passwords
     invoke-static {v5}, Lorg/stillseal/app/PasswordRecords;->handles(Ljava/lang/String;)Z
     move-result v6
     if-eqz v6, :unsupported_recovered
@@ -245,7 +376,7 @@ replace(bridge, """    :cond_6
 
     :password_delivered
     .line 527""")
-bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.2"'))
+bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.3"'))
 manifest = target / "AndroidManifest.xml"
 replace(manifest, 'package="org.stillseal.app"', 'package="org.stillseal.rebuilt"')
 replace(manifest, 'android:icon="@mipmap/ic_launcher"',
@@ -266,7 +397,7 @@ replace(
     '        <service android:exported="false" android:isolatedProcess="true" android:name="org.stillseal.app.IsolatedReader" android:process=":archive_reader" android:stopWithTask="true"/>\n'
     '        <service android:exported="false" android:foregroundServiceType="dataSync" android:name="org.stillseal.app.EncryptKeepAliveService" android:stopWithTask="false"/>',
 )
-replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 2\n  versionName: 0.2.2")
+replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 3\n  versionName: 0.2.3")
 replace(target / "res/values/strings.xml", ">Stillseal</string>", ">StillSeal</string>")
 ops = target / "smali/org/stillseal/app/ArchiveOps.smali"
 replace(ops, ".method private static read(", ".method static read(")

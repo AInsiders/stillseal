@@ -16,7 +16,7 @@ FG = "#e6eaf0"
 MUTED = "#b5bec9"
 ACCENT = "#0092ff"
 ACCENT_TEXT = "#041018"
-ARCHIVE_NAME = "Stillseal-Linux-0.2.1-x86_64.tar.xz"
+ARCHIVE_NAME = "Stillseal-Linux-0.2.3-x86_64.tar.xz"
 
 
 def program_directory() -> Path:
