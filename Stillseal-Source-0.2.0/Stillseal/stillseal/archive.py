@@ -38,6 +38,15 @@ class ArchiveError(ValueError):
     """A local file or authentication error suitable for display."""
 
 
+def _note(progress, done, total, message=None):
+    if not progress:
+        return
+    try:
+        progress(done, total, message)
+    except TypeError:
+        progress(done, total)
+
+
 def _unique(pairs):
     record = dict(pairs)
     if len(record) != len(pairs):
@@ -170,7 +179,8 @@ def _run(operation, *, keys=(), other=(), paths=(), feed=None, cancel=None, prog
                 if line.startswith("progress\t"):
                     if progress:
                         _, done, maximum = line.split("\t")
-                        progress(int(done), int(maximum))
+                        label = "Encrypting…" if operation == "encrypt" else "Decrypting…" if operation == "decrypt" else "Working…"
+                        _note(progress, int(done), int(maximum), label)
                 else:
                     lines.append(line)
 
@@ -332,8 +342,7 @@ def _writer(rows, manifest, cancel, progress):
                     _transfer(data, output, length, cancel)
                     output.write(_padding(length))
                     done += length
-                    if progress:
-                        progress(done, goal)
+                    _note(progress, done, goal, "Encrypting…")
                 if data.read(1):
                     raise ArchiveError("An input file changed during encryption.")
         output.write(b"\0" * 1024)
@@ -368,6 +377,7 @@ def _zip_forbidden(info):
 def _write_folder_zip(rows, zip_path, cancel, progress=None):
     goal = sum(size for _, kind, size, _ in rows if kind == "f") or 1
     done = 0
+    _note(progress, 0, goal, "Zipping folder…")
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
         for rel, kind, size, source in rows:
             if cancel and cancel.is_set():
@@ -387,8 +397,7 @@ def _write_folder_zip(rows, zip_path, cancel, progress=None):
                 if data.read(1):
                     raise ArchiveError("An input file changed during encryption.")
             done += size
-            if progress:
-                progress(done, goal)
+            _note(progress, done, goal, "Zipping folder…")
     with zip_path.open("r+b") as handle:
         os.fsync(handle.fileno())
     return zip_path.stat().st_size
@@ -407,8 +416,7 @@ def _zip_feed(zip_path, zip_size, manifest, cancel, progress):
                 _transfer(data, output, length, cancel)
                 output.write(_padding(length))
                 done += length
-                if progress:
-                    progress(done, goal)
+                _note(progress, done, goal, "Encrypting…")
             if data.read(1):
                 raise ArchiveError("An input file changed during encryption.")
         output.write(b"\0" * 1024)
@@ -442,7 +450,7 @@ def _restore_zip_payload(stream, target, cancel):
         part += 1
 
 
-def _extract_folder_zip(zip_path, root, rows, mapped, cancel):
+def _extract_folder_zip(zip_path, root, rows, mapped, cancel, progress=None):
     try:
         zf = zipfile.ZipFile(zip_path, "r")
     except zipfile.BadZipFile as error:
@@ -460,6 +468,9 @@ def _extract_folder_zip(zip_path, root, rows, mapped, cancel):
         expected = {path: mode for path, mode, _ in rows}
         if set(members) != set(expected):
             raise ArchiveError("The folder zip does not match the archive manifest.")
+        goal = len(rows) or 1
+        done = 0
+        _note(progress, 0, goal, "Unzipping folder…")
         for path, mode, size in rows:
             if cancel and cancel.is_set():
                 raise ArchiveError("Operation canceled.")
@@ -476,15 +487,17 @@ def _extract_folder_zip(zip_path, root, rows, mapped, cancel):
                 raise ArchiveError("The folder zip contains an unsafe path.") from error
             if mode == "d":
                 target.mkdir(mode=0o700)
-                continue
-            if info.file_size != size:
-                raise ArchiveError("The folder zip does not match the archive manifest.")
-            with zf.open(info, "r") as src, target.open("xb") as dest:
-                _transfer(src, dest, size, cancel)
-                if src.read(1):
-                    raise ArchiveError("The folder zip did not match its declared size.")
-                dest.flush()
-                os.fsync(dest.fileno())
+            else:
+                if info.file_size != size:
+                    raise ArchiveError("The folder zip does not match the archive manifest.")
+                with zf.open(info, "r") as src, target.open("xb") as dest:
+                    _transfer(src, dest, size, cancel)
+                    if src.read(1):
+                        raise ArchiveError("The folder zip did not match its declared size.")
+                    dest.flush()
+                    os.fsync(dest.fileno())
+            done += 1
+            _note(progress, done, goal, "Unzipping folder…")
 
 
 def encrypt(kind, source, destination, recipients, signer, cancel=None, progress=None):
@@ -516,7 +529,7 @@ def encrypt(kind, source, destination, recipients, signer, cancel=None, progress
         else:
             feed = _writer(rows, manifest, cancel, progress)
         _run("encrypt", keys=recipients, other=[signer] if signer else [], paths=(stage,),
-             feed=feed, cancel=cancel)
+             feed=feed, cancel=cancel, progress=progress)
         if cancel and cancel.is_set():
             raise ArchiveError("Operation canceled.")
         publish(stage, destination)
@@ -679,7 +692,7 @@ def decrypt(source, output, private, trusted, workdir, cancel=None, progress=Non
                         zip_out.flush()
                         os.fsync(zip_out.fileno())
                     try:
-                        _extract_folder_zip(zip_path, root, rows, mapped, cancel)
+                        _extract_folder_zip(zip_path, root, rows, mapped, cancel, progress)
                     finally:
                         zip_path.unlink(missing_ok=True)
                 else:

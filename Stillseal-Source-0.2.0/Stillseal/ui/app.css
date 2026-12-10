@@ -627,8 +627,11 @@ body.drag .work-panel {
 }
 progress {
   width: 100%;
-  height: 6px;
+  height: 8px;
   accent-color: var(--accent);
+}
+progress:not([value]) {
+  opacity: 0.9;
 }
 .empty-card,
 .list-card {

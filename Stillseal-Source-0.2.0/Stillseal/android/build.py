@@ -54,10 +54,16 @@ def build(args):
         command("java", "-jar", apktool, "d", "-p", framework, "-o", tree, original)
         for patch in ("apply_patches.py", "apply_filename_patches.py"):
             command(sys.executable, HERE / patch, tree)
-        java = [*sorted((HERE / "stubs").rglob("*.java")), *sorted((HERE / "src").rglob("*.java"))]
+        stub_classes = work / "stub-classes"
+        stub_classes.mkdir()
+        stubs = sorted((HERE / "stubs").rglob("*.java"))
+        sources = sorted((HERE / "src").rglob("*.java"))
         command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-source", "11",
-                "-target", "11", "-cp", android_jar, "-d", addon_classes, *java)
-        classes = [p for p in addon_classes.rglob("*.class") if p.name not in ("Payload.class", "Payload$Row.class")]
+                "-target", "11", "-cp", android_jar, "-d", stub_classes, *stubs)
+        command("java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-source", "11",
+                "-target", "11", "-cp", os.pathsep.join((str(android_jar), str(stub_classes))),
+                "-d", addon_classes, *sources)
+        classes = list(addon_classes.rglob("*.class"))
         command(tool("d8"), "--lib", android_jar, "--min-api", "30", "--output", extra, *classes)
         patched, input_apk, aligned = (work / p for p in ("patched.apk", "merged.apk", "aligned.apk"))
         command("java", "-jar", apktool, "b", "-p", framework, "-o", patched, tree)

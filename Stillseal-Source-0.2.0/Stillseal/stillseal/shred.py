@@ -84,11 +84,14 @@ def supported_platform():
     return os.name == "nt" or sys.platform.startswith("linux")
 
 
-def confirm_text(source, destination):
-    return (
+def confirm_text(source, destination, flash_warning=False):
+    text = (
         f"Source:\n{source}\n\nEncrypted archive:\n{destination}\n\n"
         "Overwriting is irreversible. Backups and snapshots may retain copies."
     )
+    if flash_warning:
+        text += "\n\nOn flash storage and SSDs, copies may remain after overwrite."
+    return text
 
 
 def gutmann_passes():

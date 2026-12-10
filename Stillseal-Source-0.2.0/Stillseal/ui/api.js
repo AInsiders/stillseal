@@ -71,9 +71,13 @@
     });
   }
 
-  window.addEventListener('pagehide', () =>
-    rejectPending('The application closed.'),
-  );
+  window.addEventListener('pagehide', () => {
+    for (const [id, request] of [...inFlight.entries()]) {
+      if (request.operation === 'encrypt' || request.operation === 'decrypt') continue;
+      inFlight.delete(id);
+      request.reject(new Error('The application closed.'));
+    }
+  });
   Object.defineProperties(window, {
     stillseal: { value: Object.freeze({ request }) },
     stillsealReceive: { value: receive },

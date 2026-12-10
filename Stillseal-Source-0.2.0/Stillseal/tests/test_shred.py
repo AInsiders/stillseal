@@ -37,6 +37,15 @@ class GutmannSequence(unittest.TestCase):
         self.assertIn(r"D:\out\sealed.mla", text)
         self.assertIn("irreversible", text.lower())
         self.assertIn("Backups and snapshots may retain copies", text)
+        self.assertNotIn("flash storage", text.lower())
+
+    def test_android_confirmation_warns_about_flash(self):
+        text = shred.confirm_text("/storage/emulated/0/Download/a.bin", "sealed.mla", flash_warning=True)
+        self.assertIn("/storage/emulated/0/Download/a.bin", text)
+        self.assertIn("sealed.mla", text)
+        self.assertIn("irreversible", text.lower())
+        self.assertIn("flash storage", text.lower())
+        self.assertIn("copies may remain", text.lower())
 
 
 class ShredEncrypt(unittest.TestCase):
@@ -67,6 +76,12 @@ class ShredEncrypt(unittest.TestCase):
         self.assertEqual(self.source.read_bytes(), self.original)
         self.assertFalse(result.get("shredded"))
         self.assertTrue(Path(result["path"]).is_file())
+
+    def test_explicit_false_leaves_source(self):
+        result = self.encrypt(shredOriginal=False)
+        self.assertTrue(self.source.exists())
+        self.assertEqual(self.source.read_bytes(), self.original)
+        self.assertFalse(result.get("shredded"))
 
     def test_successful_verification_and_shred(self):
         with mock.patch("stillseal.shred.classify_storage", return_value=None):

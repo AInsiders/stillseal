@@ -367,13 +367,17 @@
               signerOpts +
               '</select>'
             : '') +
-          (!onAndroid() && d.mode === 'file'
+          (d.mode === 'file'
             ? '<div class="signature"><label for="shred-original">' +
               icon('drive', 15) +
               'Shred original after encryption (Gutmann, 35 passes)</label>' +
               '<input class="switch" type="checkbox" role="switch" id="shred-original"' +
               (d.shredOriginal ? ' checked' : '') +
-              '></div><p class="field-hint">Off by default. After the archive is saved and verified, StillSeal overwrites the original on local magnetic disks only. SSDs, OneDrive, network shares, and copy-on-write volumes are skipped.</p>'
+              '></div><p class="field-hint">' +
+              (onAndroid()
+                ? 'Off by default. After the archive is saved and verified, StillSeal overwrites the original file. On flash storage and SSDs, copies may remain. Cloud, network, and sources without a real file path are skipped.'
+                : 'Off by default. After the archive is saved and verified, StillSeal overwrites the original on local magnetic disks only. SSDs, OneDrive, network shares, and copy-on-write volumes are skipped.') +
+              '</p>'
             : '') +
           '</div>'
         : '<div class="form-sec"><div class="section-heading"><h2>Private key</h2></div>' +
@@ -1227,7 +1231,11 @@
     d.result = null;
     job = {
       percent: null,
-      message: enc ? 'Encrypting…' : 'Checking archive integrity…',
+      message: enc
+        ? d.mode === 'folder'
+          ? 'Zipping folder…'
+          : 'Encrypting…'
+        : 'Decrypting…',
     };
     render();
     $('outcome')?.scrollIntoView({ block: 'nearest' });
@@ -1240,7 +1248,7 @@
       if (enc) {
         data.recipientIds = d.recipients;
         data.signerId = d.signed ? d.signer : null;
-        data.shredOriginal = !onAndroid() && d.mode === 'file' && !!d.shredOriginal;
+        data.shredOriginal = d.mode === 'file' && !!d.shredOriginal;
       } else {
         data.privateKeyId = d.privateKeyId;
       }
@@ -1600,9 +1608,11 @@
     if (!job) return;
     const { message, percent } = e.detail;
     job.message = message || job.message;
-    job.percent = Number.isFinite(percent)
-      ? Math.max(0, Math.min(100, percent))
-      : null;
+    if (percent === null || percent === undefined || percent < 0) {
+      job.percent = null;
+    } else if (Number.isFinite(percent)) {
+      job.percent = Math.max(0, Math.min(100, percent));
+    }
     const p = $('job-progress'),
       m = $('progress-message');
     if (p) {

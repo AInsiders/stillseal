@@ -81,6 +81,33 @@ class FolderZipHelpers(unittest.TestCase):
                 archive._extract_folder_zip(zpath, dest, [("link", "f", 6)], {"link": Path("link")}, None)
             self.assertEqual(list(dest.iterdir()), [])
 
+    def test_extract_reports_unzip_progress(self):
+        with tempfile.TemporaryDirectory(prefix="stillseal-unzip-progress-") as raw:
+            root = Path(raw)
+            zpath = root / "folder.zip"
+            with zipfile.ZipFile(zpath, "w") as zf:
+                zf.writestr("empty/", b"")
+                zf.writestr("notes.txt", b"hi")
+            dest = root / "out"
+            dest.mkdir()
+            seen = []
+
+            def progress(done, total, message=None):
+                seen.append((done, total, message))
+
+            archive._extract_folder_zip(
+                zpath,
+                dest,
+                [("empty", "d", 0), ("notes.txt", "f", 2)],
+                {"empty": Path("empty"), "notes.txt": Path("notes.txt")},
+                None,
+                progress,
+            )
+            self.assertTrue(any(message == "Unzipping folder…" for _, _, message in seen))
+            self.assertTrue(any(total > 0 and done == total for done, total, _ in seen))
+            self.assertEqual((dest / "notes.txt").read_bytes(), b"hi")
+            self.assertTrue((dest / "empty").is_dir())
+
 
 class FolderZipRoundTrip(unittest.TestCase):
     def setUp(self):
