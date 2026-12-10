@@ -1,3 +1,4 @@
+# Copyright (c) 2026 A.Insiders Network. All rights reserved.
 """Stillseal-Public QR parts. Protocol strings match the StillSeal app."""
 
 from __future__ import annotations

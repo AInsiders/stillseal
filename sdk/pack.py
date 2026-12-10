@@ -1,3 +1,4 @@
+# Copyright (c) 2026 A.Insiders Network. All rights reserved.
 """Build stillseal_sdk.zip: Python SDK + engines, without the app UI or vault."""
 
 from __future__ import annotations
@@ -36,8 +37,9 @@ version = "%s"
 description = "Encrypt and decrypt StillSeal archives from Python or the command line"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "LicenseRef-StillSeal-Proprietary" }
-authors = [{ name = "AInsiders" }]
+license = { text = "Copyright (c) 2026 A.Insiders Network. All rights reserved." }
+authors = [{ name = "A.Insiders Network" }]
+classifiers = ["License :: Other/Proprietary License"]
 
 [project.scripts]
 stillseal-sdk = "stillseal_sdk.cli:main"
@@ -50,7 +52,7 @@ Releases = "https://github.com/AInsiders/stillseal/releases"
 include = ["stillseal_sdk*", "stillseal"]
 
 [tool.setuptools.package-data]
-stillseal_sdk = ["bin/*"]
+stillseal_sdk = ["bin/*", "LICENSE"]
 """ % VERSION
 
 
@@ -70,7 +72,9 @@ def build(destination: Path, *, windows_engine: Path, linux_engine: Path | None)
     root = staging / f"stillseal-sdk-{VERSION}"
     try:
         (root / "stillseal").mkdir(parents=True)
-        (root / "stillseal" / "__init__.py").write_text("", encoding="utf-8")
+        (root / "stillseal" / "__init__.py").write_text(
+            "# Copyright (c) 2026 A.Insiders Network. All rights reserved.\n", encoding="utf-8"
+        )
         _copy_module(SOURCE / "stillseal" / "archive.py", root / "stillseal" / "archive.py")
         shutil.copytree(
             SDK / "stillseal_sdk",
@@ -78,7 +82,11 @@ def build(destination: Path, *, windows_engine: Path, linux_engine: Path | None)
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "bin"),
         )
         shutil.copy2(SDK / "README.md", root / "README.md")
-        shutil.copy2(REPO / "LICENSE", root / "LICENSE")
+        shutil.copy2(SDK / "LICENSE", root / "LICENSE")
+        shutil.copy2(SDK / "LICENSE", root / "stillseal_sdk" / "LICENSE")
+        license_text = (root / "LICENSE").read_text(encoding="utf-8")
+        if "All rights reserved" not in license_text or "A.Insiders Network" not in license_text:
+            raise SystemExit("SDK LICENSE must state A.Insiders Network copyright and All rights reserved.")
         (root / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
         examples = root / "examples"
         examples.mkdir()

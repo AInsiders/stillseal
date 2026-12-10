@@ -36,6 +36,16 @@ class SdkPack(unittest.TestCase):
             self.assertIn(prefix + "stillseal_sdk/__init__.py", names)
             self.assertIn(prefix + "bin/stillseal-engine.exe", names)
             self.assertIn(prefix + "LICENSE", names)
+            self.assertIn(prefix + "stillseal_sdk/LICENSE", names)
+            with zipfile.ZipFile(out) as zf:
+                license_text = zf.read(prefix + "LICENSE").decode("utf-8")
+                sdk_license = zf.read(prefix + "stillseal_sdk/LICENSE").decode("utf-8")
+                init_text = zf.read(prefix + "stillseal_sdk/__init__.py").decode("utf-8")
+            collapsed = " ".join(license_text.split())
+            self.assertIn("Copyright (c) 2026 A.Insiders Network. All rights reserved.", license_text)
+            self.assertIn("All rights reserved", sdk_license)
+            self.assertIn("not a license to ship the StillSeal SDK", collapsed)
+            self.assertTrue(init_text.startswith("# Copyright (c) 2026 A.Insiders Network. All rights reserved."))
             blocked = {
                 "desktop.py", "vault.py", "service.py", "shred.py",
                 "passwords.py", "passwords.js", "app.js",

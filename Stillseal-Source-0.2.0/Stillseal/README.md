@@ -24,7 +24,7 @@ Version 1 payloads keep the portable StillSeal layout. Version 2 uses the same r
 
 ## Build from this source bundle
 
-The source bundle includes the original APK needed for Android reconstruction, the official MLA source embedded in that APK, Android additions and bytecode patches, and the desktop source. Signing keys are stored separately. Asset notices are under ui/licenses. The Qt/Python wheel distributions have their own licenses. Original StillSeal code is proprietary (Copyright 2026 AInsiders, All Rights Reserved); see [LICENSE](../../LICENSE) at the repository root.
+The source bundle includes the original APK needed for Android reconstruction, the official MLA source embedded in that APK, Android additions and bytecode patches, and the desktop source. Signing keys are stored separately. Asset notices are under ui/licenses. The Qt/Python wheel distributions have their own licenses. Original StillSeal code is proprietary (Copyright (c) 2026 A.Insiders Network. All rights reserved); see [LICENSE](../../LICENSE) at the repository root.
 
 To rebuild the desktop app, use Python 3.12 or 3.13, install requirements.txt in a virtual environment and build the native engine with Rust 1.100.1 or compatible. The application checks that Qt WebEngine reports 6.140.0 and Chromium security patch level 157.0.8103.50.
 
@@ -40,6 +40,6 @@ For a Linux bundle, install PyInstaller 6.21.0 in the build environment and run 
 
 For Android, use Apktool 3.0.3, Android SDK Platform 36, Build Tools 36.0.0, OpenJDK 21, Python 3.11 or later and a PKCS#12 signing key. The build verifies the original APK and decoder checksums, applies the patches, compiles the Java additions, preserves and compares both original native libraries, aligns the archive and verifies the signature. Run android/build.py --help for the input paths.
 
-A Python SDK for the same archives (no vault or UI) lives at [`sdk`](../../sdk).
+A Python SDK for the same archives (no vault or UI) lives at [`sdk`](../../sdk). Copyright (c) 2026 A.Insiders Network. All rights reserved; see [`sdk/LICENSE`](../../sdk/LICENSE).
 
 [Security boundaries and verification](SECURITY.md)

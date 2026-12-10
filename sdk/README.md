@@ -47,4 +47,6 @@ Public-key QR parts use the `Stillseal-Public/1/...` strings from the app (`qr_p
 
 ## License
 
-Same license as StillSeal: Copyright 2026 AInsiders. All rights reserved. See [LICENSE](../LICENSE).
+**Copyright (c) 2026 A.Insiders Network. All rights reserved.**
+
+The StillSeal SDK is proprietary. See [LICENSE](LICENSE). Viewing, cloning, forking, or downloading this package is not permission to copy, modify, distribute, sublicense, sell, or use it in another product except with written permission from A.Insiders Network.

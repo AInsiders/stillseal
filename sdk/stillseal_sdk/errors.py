@@ -1,3 +1,4 @@
+# Copyright (c) 2026 A.Insiders Network. All rights reserved.
 """User-facing SDK errors. The archive engine keeps its own messages."""
 
 

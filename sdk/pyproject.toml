@@ -8,8 +8,9 @@ version = "0.2.6"
 description = "Encrypt and decrypt StillSeal archives from Python or the command line"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "LicenseRef-StillSeal-Proprietary" }
-authors = [{ name = "AInsiders" }]
+license = { text = "Copyright (c) 2026 A.Insiders Network. All rights reserved." }
+authors = [{ name = "A.Insiders Network" }]
+classifiers = ["License :: Other/Proprietary License"]
 
 [project.scripts]
 stillseal-sdk = "stillseal_sdk.cli:main"

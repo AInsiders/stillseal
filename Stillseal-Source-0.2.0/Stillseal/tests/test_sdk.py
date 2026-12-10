@@ -137,6 +137,17 @@ class SdkArchives(unittest.TestCase):
         restored = Path(out.strip())
         self.assertEqual(restored.read_bytes(), b"cli-bytes")
 
+    def test_cli_version_states_all_rights_reserved(self):
+        env = os.environ.copy()
+        env["PYTHONPATH"] = _pythonpath()
+        out = subprocess.check_output(
+            [sys.executable, "-m", "stillseal_sdk", "--version"],
+            env=env, cwd=str(self.root), text=True, stderr=subprocess.STDOUT,
+        )
+        collapsed = " ".join(out.split())
+        self.assertIn("stillseal-sdk 0.2.6", collapsed)
+        self.assertIn("Copyright (c) 2026 A.Insiders Network. All rights reserved.", collapsed)
+
     def test_import_does_not_load_vault_or_gui(self):
         env = os.environ.copy()
         env["PYTHONPATH"] = _pythonpath()

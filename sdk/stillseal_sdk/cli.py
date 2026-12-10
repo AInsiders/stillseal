@@ -1,3 +1,4 @@
+# Copyright (c) 2026 A.Insiders Network. All rights reserved.
 """Command-line interface for the StillSeal SDK."""
 
 from __future__ import annotations
@@ -40,8 +41,13 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="stillseal-sdk",
         description="Encrypt and decrypt StillSeal archives. Same format as the StillSeal app.",
+        epilog="Copyright (c) 2026 A.Insiders Network. All rights reserved.",
     )
-    parser.add_argument("--version", action="version", version=f"stillseal-sdk {__version__}")
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"stillseal-sdk {__version__}\nCopyright (c) 2026 A.Insiders Network. All rights reserved.",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     gen = sub.add_parser("generate", help="Create a StillSeal identity key pair")

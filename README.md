@@ -19,5 +19,5 @@ Application source is under [`Stillseal-Source-0.2.0/Stillseal`](Stillseal-Sourc
 
 ## License
 
-StillSeal original code is proprietary. Copyright 2026 AInsiders. All rights reserved.
-You may view this public repository. Copying, modification, distribution, sublicensing, or sale is not granted except with written permission. A GitHub fork or clone is not a grant to ship StillSeal or derivatives. See [LICENSE](LICENSE). Third-party components keep their own licenses (see `Stillseal-Source-0.2.0/Stillseal/ui/licenses`).
+StillSeal original code is proprietary, including the apps and the StillSeal SDK. Copyright (c) 2026 A.Insiders Network. All rights reserved.
+You may view this public repository. Copying, modification, distribution, sublicensing, or sale is not granted except with written permission. A GitHub fork, clone, or download of `stillseal_sdk.zip` is not a grant to ship StillSeal, the SDK, or derivatives. See [LICENSE](LICENSE) and [sdk/LICENSE](sdk/LICENSE). Third-party components keep their own licenses (see `Stillseal-Source-0.2.0/Stillseal/ui/licenses`).

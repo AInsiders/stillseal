@@ -1,3 +1,4 @@
+# Copyright (c) 2026 A.Insiders Network. All rights reserved.
 """Locate stillseal-engine without changing the app or the archive format."""
 
 from __future__ import annotations

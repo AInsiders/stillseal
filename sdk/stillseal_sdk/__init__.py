@@ -1,3 +1,4 @@
+# Copyright (c) 2026 A.Insiders Network. All rights reserved.
 """StillSeal SDK: encrypt and decrypt StillSeal archives from Python.
 
 Uses the same stillseal-engine binary and payload format as the StillSeal app.

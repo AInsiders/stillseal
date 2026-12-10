@@ -1,3 +1,4 @@
+# Copyright (c) 2026 A.Insiders Network. All rights reserved.
 """Encrypt a file with the StillSeal SDK and decrypt it again."""
 
 from pathlib import Path

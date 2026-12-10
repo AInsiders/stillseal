@@ -1,6 +1,9 @@
-Copyright (c) 2026 AInsiders. All rights reserved.
+Copyright (c) 2026 A.Insiders Network. All rights reserved.
 
-StillSeal is proprietary, source-available software.
+StillSeal is proprietary, source-available software. The copyright holder
+is A.Insiders Network. This includes the StillSeal application and the
+StillSeal SDK (the sdk tree, the stillseal_sdk package, and published
+stillseal_sdk.zip).
 
 Permission is granted to view the contents of this public repository,
 including browsing, cloning, and GitHub forks, solely for personal
@@ -11,8 +14,9 @@ sublicense, sell, or use this software, in whole or in part, in any
 other product or service, except as the copyright holder expressly
 allows in writing.
 
-A GitHub view, clone, or fork of this repository is not a license to
-ship StillSeal, redistribute it, or create or ship derivative works.
+A GitHub view, clone, fork, or download of stillseal_sdk.zip is not a
+license to ship StillSeal, the StillSeal SDK, redistribute them, or
+create or ship derivative works.
 
 This license covers original StillSeal code only. Third-party components
 included in this repository (including, without limitation, Qt, MLA,
