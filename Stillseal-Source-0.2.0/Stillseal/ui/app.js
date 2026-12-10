@@ -84,6 +84,7 @@
     privateKeyId: null,
     signed: false,
     signer: '',
+    shredOriginal: false,
     result: null,
     error: '',
   });
@@ -109,6 +110,8 @@
     lastTouch = 0,
     modalBusy = false;
   const bridge = (op, data = {}) => window.stillseal.request(op, data);
+  const onAndroid = () =>
+    !!(window.StillsealAndroid && typeof window.StillsealAndroid.request === 'function');
   const allKeys = () => [
     ...(vault.identities || []),
     ...(vault.contacts || []),
@@ -218,6 +221,15 @@
         : '<p>Saved to ' +
           esc((r.path && !String(r.path).startsWith('content://') ? r.path : r.name) || 'your selected destination') +
           '</p>') +
+      (encryption && r.shredded
+        ? '<p class="field-hint">The original file was overwritten with the Gutmann 35-pass sequence and removed.</p>'
+        : '') +
+      (encryption && r.shredSkipped
+        ? '<p class="field-hint">' + esc(r.shredSkipped) + '</p>'
+        : '') +
+      (encryption && r.shredWarning
+        ? '<div class="inline-error" role="alert">' + esc(r.shredWarning) + '</div>'
+        : '') +
       (!encryption && r.renamed > 0
         ? '<p class="field-hint">' + r.renamed + (r.renamed === 1 ? ' name was' : ' names were') +
           ' adjusted for this device. Original names are kept inside the archive.</p>'
@@ -354,6 +366,14 @@
             ? '<div class="field-top"><label for="signer">Signing identity</label></div><select id="signer">' +
               signerOpts +
               '</select>'
+            : '') +
+          (!onAndroid() && d.mode === 'file'
+            ? '<div class="signature"><label for="shred-original">' +
+              icon('drive', 15) +
+              'Shred original after encryption (Gutmann, 35 passes)</label>' +
+              '<input class="switch" type="checkbox" role="switch" id="shred-original"' +
+              (d.shredOriginal ? ' checked' : '') +
+              '></div><p class="field-hint">Off by default. After the archive is saved and verified, StillSeal overwrites the original on local magnetic disks only. SSDs, OneDrive, network shares, and copy-on-write volumes are skipped.</p>'
             : '') +
           '</div>'
         : '<div class="form-sec"><div class="section-heading"><h2>Private key</h2></div>' +
@@ -713,8 +733,6 @@
     if (data.password !== data.confirmPassword)
       throw Error('The passwords differ. Enter the same password twice.');
   }
-  const onAndroid = () =>
-    !!(window.StillsealAndroid && typeof window.StillsealAndroid.request === 'function');
   const safety = () =>
     modal({
       title: 'About StillSeal',
@@ -1157,6 +1175,7 @@
       d.input = data;
       d.error = '';
       d.result = null;
+      if (page === 'encrypt') d.shredOriginal = false;
       render();
     }
   }
@@ -1221,6 +1240,7 @@
       if (enc) {
         data.recipientIds = d.recipients;
         data.signerId = d.signed ? d.signer : null;
+        data.shredOriginal = !onAndroid() && d.mode === 'file' && !!d.shredOriginal;
       } else {
         data.privateKeyId = d.privateKeyId;
       }
@@ -1232,6 +1252,7 @@
     } catch (e) {
       if (d === draft[op]) d.error = e.message;
     } finally {
+      if (enc && d === draft[op]) d.shredOriginal = false;
       job = null;
       render();
       if (d === draft[op]) {
@@ -1256,6 +1277,7 @@
       d.input = null;
       d.result = null;
       d.error = '';
+      if (page === 'encrypt') d.shredOriginal = false;
       render();
       $('mode-' + ds.mode)?.focus();
       return;
@@ -1494,6 +1516,10 @@
       draft.encrypt.result = null;
       $('outcome').textContent = '';
     }
+    if (e.target.id === 'shred-original') {
+      draft.encrypt.shredOriginal = !!e.target.checked;
+      draft.encrypt.result = null;
+    }
   });
   // Keyboard copy and cut use the same expiring native clipboard as the Copy button.
   function copySelection(event) {
@@ -1608,6 +1634,7 @@
     d.input = source;
     d.result = null;
     d.error = '';
+    if (page === 'encrypt') d.shredOriginal = false;
     render();
   });
   render();

@@ -123,6 +123,34 @@ def publish(stage, target):
             os.close(fd)
 
 
+def sync_published(path):
+    """Flush a published archive to stable storage before any follow-on work."""
+    path = safe_local(path)
+    flags = os.O_RDWR | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    if os.name != "nt":
+        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(parent)
+        finally:
+            os.close(parent)
+
+
+class _Discard:
+    def write(self, data):
+        return len(data)
+
+    def flush(self):
+        return None
+
+    def close(self):
+        return None
+
+
 def _run(operation, *, keys=(), other=(), paths=(), feed=None, cancel=None, progress=None):
     command = [str(ENGINE), operation, *(str(p) for p in paths)]
     def pack(values):
@@ -664,6 +692,61 @@ def decrypt(source, output, private, trusted, workdir, cancel=None, progress=Non
                     raise ArchiveError("Operation canceled.")
                 publish(root, output / name)
             return {"name": name, "path": str(output / name), "renamed": renamed, "signerFingerprint": signer}
+
+
+def verify(source, private, trusted, workdir, cancel=None, progress=None):
+    """Prove a published archive decrypts without restoring files to a destination."""
+    if not private:
+        raise ArchiveError("Generate or import a private identity first.")
+    source = safe_local(source)
+    try:
+        reply = _run("verify", keys=private, other=trusted, paths=(source,), cancel=cancel, progress=progress)
+        index = int(reply[-1].split("\t", 1)[1])
+        return fingerprint(trusted[index]) if index >= 0 else None
+    except ArchiveError as error:
+        if str(error) != "Invalid encryption engine request.":
+            raise
+    return _verify_via_decrypt(source, private, trusted, workdir, cancel, progress)
+
+
+def _verify_via_decrypt(source, private, trusted, workdir, cancel, progress):
+    with _stage(workdir) as work:
+        pinned = work / "ciphertext"
+        with pinned.open("xb") as copy:
+            with read_file(source) as incoming:
+                size = os.fstat(incoming.fileno()).st_size
+                if size > MAX_FILE + 512 * 1024 ** 2:
+                    raise ArchiveError("The archive is too large.")
+                _transfer(incoming, copy, size, cancel)
+                if incoming.read(1):
+                    raise ArchiveError("The selected archive changed during reading.")
+            copy.flush()
+            os.fsync(copy.fileno())
+        payload = work / "payload"
+        reply = _run("decrypt", keys=private, other=trusted, paths=[pinned, payload], cancel=cancel, progress=progress)
+        index = int(reply[-1].split("\t", 1)[1])
+        signer = fingerprint(trusted[index]) if index >= 0 else None
+        with payload.open("rb") as stream:
+            _kind, _name, rows, packed = _manifest(stream, signer)
+            if packed:
+                _restore_zip_payload(stream, _Discard(), cancel)
+            else:
+                _restore_records(stream, rows, lambda _: _Discard(), lambda _: None, cancel, close=False)
+        if payload.exists():
+            try:
+                size = payload.stat().st_size
+                with payload.open("r+b") as wipe:
+                    remaining = size
+                    while remaining:
+                        block = b"\0" * min(remaining, CHUNK)
+                        wipe.write(block)
+                        remaining -= len(block)
+                    wipe.flush()
+                    os.fsync(wipe.fileno())
+            except OSError:
+                pass
+            payload.unlink(missing_ok=True)
+        return signer
 
 
 def _restore_records(stream, rows, file, directory, cancel, close=True):

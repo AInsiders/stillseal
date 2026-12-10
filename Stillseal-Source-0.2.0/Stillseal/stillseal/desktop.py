@@ -24,7 +24,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox, QWidget
 
-from . import archive
+from . import archive, shred
 from .decryption_keys import DecryptionKeyError
 from .passwords import PasswordError
 from .service import Service
@@ -195,7 +195,7 @@ class Bridge(QObject):
     reply = Signal(str, bool, str)
     notify = Signal(str, str)
     completed = Signal(str, int, str, bool, object)
-    progress = Signal(int, int)
+    progress = Signal(int, int, str)
 
     def __init__(self, window, directory):
         super().__init__(window)
@@ -356,16 +356,23 @@ class Bridge(QObject):
                 self.busy = False
                 self.reply.emit(ident, True, "null")
                 return
+            if (op == "encrypt" and data.get("shredOriginal") is True and data.get("mode") == "file"
+                    and paths.get("source") is not None and paths.get("out") is not None):
+                if not self._confirm_shred(paths["source"], paths["out"]):
+                    self.busy = False
+                    self.reply.emit(ident, True, "null")
+                    return
             self.cancel = threading.Event()
             cancel = self.cancel
             last_signal = 0.0
 
-            def update(done, total):
+            def update(done, total, message=None):
                 nonlocal last_signal
                 now = time.monotonic()
-                if now - last_signal > 0.1 and total > 0:
+                if message or (now - last_signal > 0.1 and total > 0):
                     last_signal = now
-                    self.progress.emit(epoch, min(99, done * 100 // total))
+                    percent = min(99, done * 100 // total) if total else 0
+                    self.progress.emit(epoch, percent, message or "")
 
             def perform():
                 try:
@@ -382,10 +389,23 @@ class Bridge(QObject):
                 self.busy = False
             self.reply.emit(ident, False, _json(_message(error)))
 
-    @Slot(int, int)
-    def _progress(self, epoch, percent):
+    @Slot(int, int, str)
+    def _progress(self, epoch, percent, message):
         if epoch == self.epoch:
-            self.notify.emit("progress", _json({"percent": percent}))
+            payload = {"percent": percent}
+            if message:
+                payload["message"] = message
+            self.notify.emit("progress", _json(payload))
+
+    def _confirm_shred(self, source, destination):
+        box = QMessageBox(self.window)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Shred original after encryption?")
+        box.setText("Overwrite the original file after the archive is saved and verified?")
+        box.setInformativeText(shred.confirm_text(source, Path(destination).resolve()))
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
 
     @Slot(str, int, str, bool, object)
     def _complete(self, ident, epoch, op, success, value):

@@ -43,7 +43,7 @@ Section "StillSeal"
   CreateShortcut "$SMPROGRAMS\StillSeal.lnk" "$INSTDIR\Stillseal.exe" "" "$INSTDIR\Stillseal.exe" 0
   CreateShortcut "$DESKTOP\StillSeal.lnk" "$INSTDIR\Stillseal.exe" "" "$INSTDIR\Stillseal.exe" 0
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StillsealRebuilt" "DisplayName" "StillSeal"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StillsealRebuilt" "DisplayVersion" "0.2.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StillsealRebuilt" "DisplayVersion" "0.2.1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StillsealRebuilt" "Publisher" "StillSeal"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StillsealRebuilt" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StillsealRebuilt" "InstallLocation" "$INSTDIR"

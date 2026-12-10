@@ -10,6 +10,8 @@ Installers are published on the [Releases](https://github.com/AInsiders/stillsea
 - **Android:** [StillSeal.apk](https://github.com/AInsiders/stillseal/releases/latest/download/StillSeal.apk) — uninstall **Stillseal Rebuilt** first. This build uses a new signer and package `org.stillseal.rebuilt`.
 - **Linux:** [Stillseal-Setup](https://github.com/AInsiders/stillseal/releases/latest/download/Stillseal-Setup) graphical installer and [Stillseal-Linux-0.2.0-x86_64.tar.xz](https://github.com/AInsiders/stillseal/releases/latest/download/Stillseal-Linux-0.2.0-x86_64.tar.xz). Needs glibc 2.39 or later and `libseccomp2`. Download both files into the same folder, then run `Stillseal-Setup`.
 
+Version 0.2.1 adds optional Gutmann shred-after-encrypt on the desktop for a single file. The toggle is off by default and only overwrites local magnetic disks after the archive is saved and verified. SSDs, OneDrive, network shares, and copy-on-write volumes are skipped.
+
 ## Source
 
-Application source for 0.2.0 is under [`Stillseal-Source-0.2.0/Stillseal`](Stillseal-Source-0.2.0/Stillseal).
+Application source is under [`Stillseal-Source-0.2.0/Stillseal`](Stillseal-Source-0.2.0/Stillseal).

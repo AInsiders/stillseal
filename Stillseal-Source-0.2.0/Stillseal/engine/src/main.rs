@@ -79,6 +79,12 @@ fn command() -> io::Result<()> {
             let signer = codec::decrypt(File::open(source)?, Some(out), keys, trusted, &report)?;
             println!("signer\t{signer}");
         }
+        ("verify", [source]) => {
+            let keys = list(first)?.into_iter().map(Zeroizing::new).collect();
+            let trusted = list(second)?;
+            let signer = codec::decrypt(File::open(source)?, None, keys, trusted, &report)?;
+            println!("signer\t{signer}");
+        }
         _ => return Err(invalid()),
     }
     Ok(())

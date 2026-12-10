@@ -275,7 +275,7 @@ class Vault:
                     "identities": rows("identities"), "contacts": rows("contacts"), "idleMinutes": 5,
                     "hardware": {"available": False, "enrolled": False,
                                  "reason": "Device-bound unlock is available in the Android build."},
-                    "version": "0.2.0"}
+                    "version": "0.2.1"}
 
     def _commit(self, data):
         encoded = _pack(self._header, data, self._master)

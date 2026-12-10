@@ -1,4 +1,4 @@
-# StillSeal 0.2.0
+# StillSeal 0.2.1
 
 StillSeal is an offline encryption and password-vault application for Windows, Linux and Android. This release reconstructs the app from the previously distributed Stillseal Android 0.1.3 package. It reuses the packaged dark interface and the supplied native engine source and rebuilds the desktop integration.
 
@@ -14,7 +14,7 @@ StillSeal is an offline encryption and password-vault application for Windows, L
 
 1. In **Key Vault**, create a vault or restore a full encrypted backup. To receive encrypted content, generate an identity and export its public key. Keep a separate backup protected by a strong password.
 2. In **Contacts**, add public keys from files or scan a looping public-key QR code. The scanner shows how many parts it has collected. Compare the full SHA-256 fingerprint with the recipient through an independent trusted channel.
-3. In **Encrypt**, choose text, a file or a folder. Select one or more recipients and optionally sign with a separate signing key in your identity. Drop a regular file into Encrypt to encrypt its bytes regardless of its extension.
+3. In **Encrypt**, choose text, a file or a folder. Select one or more recipients and optionally sign with a separate signing key in your identity. Drop a regular file into Encrypt to encrypt its bytes regardless of its extension. Desktop single-file encryption can optionally shred the original after the archive is saved and verified. That option is off by default. It uses the Gutmann 35-pass sequence on local magnetic disks only. SSDs, OneDrive and other cloud-sync folders, network shares, and copy-on-write volumes such as ReFS, Btrfs, and ZFS are skipped. Folders are not shredded.
 4. In **Decrypt**, paste the complete encrypted text or open an encrypted archive. Use **Match automatically** or choose a single private key from the same style of picker as Encrypt. Retired identities remain selectable. Signed archives require that the sender’s verification key be saved.
 5. Open **Key Vault → Manage passwords** to add logins and custom categories. Entries can include favorites, websites, notes and custom fields. The password generator runs on the device. Full vault backups include categories and entries. Single-identity backups include the selected identity only.
 
