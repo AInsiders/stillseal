@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - linux-package-0.2.0
+      - linux-package-0.2.1
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   linux:
@@ -25,7 +25,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y python3 python3-venv python3-pip python3-dev python3-tk \
-            xz-utils tar ca-certificates file binutils patchelf \
+            xz-utils tar ca-certificates file binutils patchelf build-essential pkg-config curl \
             libgl1 libegl1 libnss3 libxkbcommon0 libxkbcommon-x11-0 \
             libxcomposite1 libxrandr2 libxdamage1 libxi6 libxtst6 libxrender1 \
             libxfixes3 libxcb1 libxcb-cursor0 libxcb-xinerama0 libdbus-1-3 \
@@ -34,23 +34,62 @@ jobs:
             libxcb-shape0 libxkbfile1
           sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
 
+      - name: Rebuild Linux engine with native verify
+        id: engine
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/Stillseal-Source-0.2.0/Stillseal"
+          if command -v rustup >/dev/null 2>&1; then
+            rustup toolchain install 1.100.1 --profile minimal || rustup toolchain install 1.100.0 --profile minimal
+            rustup default 1.100.1 || rustup default 1.100.0
+          else
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.1
+            . "$HOME/.cargo/env"
+          fi
+          rustc --version
+          cargo --version
+          cargo build --locked --release --manifest-path "$SRC/engine/Cargo.toml"
+          install -m 755 "$SRC/engine/target/release/stillseal-engine" "$SRC/bin/stillseal-engine"
+          file "$SRC/bin/stillseal-engine"
+
       - name: Build Linux archive and GUI installer
         run: |
           set -euo pipefail
           SRC="$GITHUB_WORKSPACE/Stillseal-Source-0.2.0/Stillseal"
-          OUT="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.0-x86_64.tar.xz"
-          SUM="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.0-x86_64.sha256"
+          OUT="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.1-x86_64.tar.xz"
+          SUM="$GITHUB_WORKSPACE/dist/Stillseal-Linux-0.2.1-x86_64.sha256"
           SETUP_OUT="$GITHUB_WORKSPACE/dist/Stillseal-Setup"
+          INFO="$GITHUB_WORKSPACE/dist/linux-build-info.txt"
           LOGO="$SRC/ui/assets/logo.png"
+          mkdir -p "$(dirname "$OUT")"
           echo "kernel: $(uname -a)"
+          echo "commit: $GITHUB_SHA"
           test -f "$SRC/bin/stillseal-engine"
           chmod +x "$SRC/bin/stillseal-engine"
           file "$SRC/bin/stillseal-engine"
+          set +e
+          printf '\n\n' | "$SRC/bin/stillseal-engine" verify /tmp/stillseal-missing-archive >/tmp/engine-verify.out 2>/tmp/engine-verify.err
+          engine_status=$?
+          set -e
+          echo "engine_verify_exit=$engine_status"
+          cat /tmp/engine-verify.out || true
+          cat /tmp/engine-verify.err || true
+          if test "$engine_status" -eq 0; then
+            echo "engine verify unexpectedly succeeded against a missing archive"
+            exit 1
+          fi
+          if grep -F "Invalid encryption engine request." /tmp/engine-verify.err; then
+            echo "ENGINE_VERIFY=python-fallback" | tee "$INFO"
+          else
+            echo "ENGINE_VERIFY=native" | tee "$INFO"
+          fi
+          echo "commit=$GITHUB_SHA" >> "$INFO"
+          echo "engine_rebuild=${{ steps.engine.outcome }}" >> "$INFO"
           python3 -m venv /tmp/stillseal-venv
           /tmp/stillseal-venv/bin/pip install -r "$SRC/requirements.txt" pyinstaller
           cd "$SRC"
-          /tmp/stillseal-venv/bin/python -m unittest tests.test_release tests.test_records
-          mkdir -p "$(dirname "$OUT")"
+          /tmp/stillseal-venv/bin/python -m unittest tests.test_release tests.test_records tests.test_shred
           /tmp/stillseal-venv/bin/python "$SRC/tools/build_linux.py" "$OUT"
           /tmp/stillseal-venv/bin/python "$SRC/tools/verify_linux_bundle.py" "$OUT" "$SRC/ui/app.js"
           sha256sum "$OUT" | tee "$SUM"
@@ -61,23 +100,15 @@ jobs:
             --specpath /tmp/stillseal-setup-build "$SRC/tools/setup/stillseal_setup.py"
           install -m 755 /tmp/stillseal-setup-build/dist/Stillseal-Setup "$SETUP_OUT"
           file "$SETUP_OUT"
-          ls -lh "$OUT" "$SETUP_OUT" "$SUM"
+          ls -lh "$OUT" "$SETUP_OUT" "$SUM" "$INFO"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: stillseal-linux-0.2.0
+          name: stillseal-linux-0.2.1
           if-no-files-found: error
           path: |
-            dist/Stillseal-Linux-0.2.0-x86_64.tar.xz
-            dist/Stillseal-Linux-0.2.0-x86_64.sha256
+            dist/Stillseal-Linux-0.2.1-x86_64.tar.xz
+            dist/Stillseal-Linux-0.2.1-x86_64.sha256
             dist/Stillseal-Setup
-
-      - name: Attach Linux files to release v0.2.0
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload v0.2.0 \
-            dist/Stillseal-Linux-0.2.0-x86_64.tar.xz \
-            dist/Stillseal-Setup \
-            --clobber --repo "${{ github.repository }}"
+            dist/linux-build-info.txt

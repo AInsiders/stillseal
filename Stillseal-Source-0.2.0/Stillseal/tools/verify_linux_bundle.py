@@ -12,7 +12,10 @@ def main() -> None:
     parser.add_argument("archive", type=Path)
     parser.add_argument("source", type=Path)
     args = parser.parse_args()
-    want = hashlib.sha256(args.source.read_bytes()).hexdigest()
+    source_bytes = args.source.read_bytes()
+    if b"shredOriginal" not in source_bytes:
+        raise SystemExit("source ui/app.js is missing shredOriginal")
+    want = hashlib.sha256(source_bytes).hexdigest()
     with tarfile.open(args.archive, "r:xz") as bundle:
         hits = [
             member
@@ -28,6 +31,7 @@ def main() -> None:
     if got != want:
         raise SystemExit("ui/app.js does not match the source tree")
     print("UI_APP_JS_MATCH")
+    print("SHRED_UI_PRESENT")
 
 
 if __name__ == "__main__":
