@@ -3,9 +3,20 @@ from pathlib import Path
 import shutil
 import sys
 
+from PIL import Image, ImageDraw
+
 project = Path(__file__).resolve().parents[1]
 target = Path(sys.argv[1])
 source = target / "smali/org/stillseal/app"
+
+LAUNCHER_BG = (0x0C, 0x16, 0x1E, 255)
+ADAPTIVE_XML = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/launcher_background" />
+    <foreground android:drawable="@drawable/mark" />
+</adaptive-icon>
+"""
 
 
 def replace(path, old, new):
@@ -13,6 +24,85 @@ def replace(path, old, new):
     if prior.count(old) != 1:
         raise ValueError(f"Unexpected original code at {path.name}: {old[:60]}")
     path.write_text(prior.replace(old, new))
+
+
+def _contain(src, box, canvas_size, background):
+    canvas = Image.new("RGBA", (canvas_size, canvas_size), background)
+    ratio = src.width / src.height
+    if ratio > 1:
+        width = box
+        height = max(1, int(round(box / ratio)))
+    else:
+        height = box
+        width = max(1, int(round(box * ratio)))
+    resized = src.resize((width, height), Image.Resampling.LANCZOS)
+    x = (canvas_size - width) // 2
+    y = (canvas_size - height) // 2
+    canvas.alpha_composite(resized, (x, y))
+    return canvas
+
+
+def _circle_mask(size):
+    scale = 4
+    big = Image.new("L", (size * scale, size * scale), 0)
+    ImageDraw.Draw(big).ellipse((0, 0, size * scale - 1, size * scale - 1), fill=255)
+    return big.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def _apply_circle(image):
+    red, green, blue, alpha = image.split()
+    mask = _circle_mask(image.size[0])
+    alpha = Image.composite(alpha, Image.new("L", image.size, 0), mask)
+    return Image.merge("RGBA", (red, green, blue, alpha))
+
+
+def install_launcher_icons(tree):
+    """Rebuild launcher mipmaps from the current UI logo so apktool rebuilds stay in sync."""
+    logo = Image.open(project / "ui" / "assets" / "logo.png").convert("RGBA")
+    bbox = logo.getbbox()
+    if bbox is None:
+        raise ValueError("ui/assets/logo.png has no visible pixels")
+    logo = logo.crop(bbox)
+    densities = (("mdpi", 1), ("hdpi", 1.5), ("xhdpi", 2), ("xxhdpi", 3), ("xxxhdpi", 4))
+    old_mark = tree / "res" / "drawable" / "mark.xml"
+    if old_mark.exists():
+        old_mark.unlink()
+    for name, scale in densities:
+        foreground_size = int(round(108 * scale))
+        safe = int(round(66 * scale))
+        foreground = _contain(logo, safe, foreground_size, (0, 0, 0, 0))
+        drawable = tree / "res" / f"drawable-{name}"
+        drawable.mkdir(parents=True, exist_ok=True)
+        foreground.save(drawable / "mark.png", "PNG")
+        legacy_size = int(round(48 * scale))
+        content = int(round(40 * scale))
+        legacy = _contain(logo, content, legacy_size, LAUNCHER_BG)
+        mipmap = tree / "res" / f"mipmap-{name}"
+        mipmap.mkdir(parents=True, exist_ok=True)
+        legacy.save(mipmap / "ic_launcher.png", "PNG")
+        _apply_circle(legacy).save(mipmap / "ic_launcher_round.png", "PNG")
+    anydpi = tree / "res" / "mipmap-anydpi"
+    anydpi.mkdir(parents=True, exist_ok=True)
+    (anydpi / "ic_launcher.xml").write_text(ADAPTIVE_XML, encoding="utf-8")
+    (anydpi / "ic_launcher_round.xml").write_text(ADAPTIVE_XML, encoding="utf-8")
+    replace(
+        tree / "res/values/colors.xml",
+        '    <color name="window_background">#121816</color>\n</resources>\n',
+        '    <color name="window_background">#121816</color>\n'
+        '    <color name="launcher_background">#0c161e</color>\n</resources>\n',
+    )
+    replace(
+        tree / "res/values/public.xml",
+        '    <public type="color" name="window_background" id="0x7f010002" />',
+        '    <public type="color" name="window_background" id="0x7f010002" />\n'
+        '    <public type="color" name="launcher_background" id="0x7f010003" />',
+    )
+    replace(
+        tree / "res/values/public.xml",
+        '    <public type="mipmap" name="ic_launcher" id="0x7f030000" />',
+        '    <public type="mipmap" name="ic_launcher" id="0x7f030000" />\n'
+        '    <public type="mipmap" name="ic_launcher_round" id="0x7f030001" />',
+    )
 
 
 vault = source / "Vault.smali"
@@ -158,6 +248,8 @@ replace(bridge, """    :cond_6
 bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.0"'))
 manifest = target / "AndroidManifest.xml"
 replace(manifest, 'package="org.stillseal.app"', 'package="org.stillseal.rebuilt"')
+replace(manifest, 'android:icon="@mipmap/ic_launcher"',
+        'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"')
 replace(manifest, 'android:name=".MainActivity"', 'android:name="org.stillseal.app.MainActivity"')
 replace(manifest, 'android:name=".IsolatedReader"', 'android:name="org.stillseal.app.IsolatedReader"')
 replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 1\n  versionName: 0.2.0")
@@ -168,3 +260,4 @@ packaged_assets = target / "assets" / "assets"
 packaged_assets.mkdir(exist_ok=True)
 for name in ("logo.png", "icon.svg"):
     shutil.copyfile(project / "ui" / "assets" / name, packaged_assets / name)
+install_launcher_icons(target)
