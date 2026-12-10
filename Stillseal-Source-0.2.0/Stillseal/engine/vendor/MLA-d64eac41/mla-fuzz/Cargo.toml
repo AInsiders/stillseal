@@ -1,0 +1,12 @@
+[package]
+name = "mla-fuzz"
+version = "0.1.0"
+authors = ["ANSSI <opensource@ssi.gouv.fr>"]
+edition = "2024"
+publish = false
+
+[dependencies]
+mla = { path = "../mla" }
+
+[lints]
+workspace = true

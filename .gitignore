@@ -1,0 +1,36 @@
+# Secrets / signing material — never commit keystores or pass files
+*.p12
+*.jks
+*.keystore
+*.pass
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Native / packaging build trees
+engine-target/
+engine/target/
+**/apktool.jar
+nsis*.zip
+*.nsis.zip
+
+# Entire local build tree (evaluation keystore lives there)
+Stillseal-build/
+
+# Installers and APKs — attach on GitHub Releases, not in git
+StillSeal-Setup.exe
+StillSeal.apk
+Stillseal-Setup-0.2.0.exe
+Stillseal-Android-0.2.0.apk
+
+# Duplicate source dump
+Stillseal-Source-0.2.0.zip
+
+# OS
+.DS_Store
+Thumbs.db

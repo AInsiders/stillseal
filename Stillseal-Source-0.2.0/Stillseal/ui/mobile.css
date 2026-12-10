@@ -1,0 +1,290 @@
+/* Android’s controllable content area excludes the system bars in the native host. */
+html {
+  -webkit-text-size-adjust: 100%;
+}
+html,
+body {
+  overscroll-behavior-x: none;
+}
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(0, 146, 255, 0.18);
+}
+.primary,
+.secondary,
+.danger,
+.icon-btn,
+.mode,
+.select-button,
+.link-btn {
+  min-height: 44px;
+}
+.icon-btn {
+  min-width: 44px;
+}
+button.about-button {
+  min-height: 44px;
+}
+input.switch {
+  min-width: 38px;
+  width: 38px;
+  height: 22px;
+}
+input.switch::before {
+  width: 16px;
+  height: 16px;
+}
+input.switch:checked::before {
+  left: 19px;
+}
+.signature {
+  min-height: 44px;
+  margin-top: 6px;
+}
+.signature label {
+  flex: 1;
+  align-self: stretch;
+}
+.qr-image {
+  height: auto;
+  max-height: min(56vh, 420px);
+}
+.key-row .row-label strong {
+  overflow-wrap: anywhere;
+}
+.choices .choice {
+  min-height: 52px;
+}
+.field-label,
+.field-top label {
+  font-size: 13px;
+}
+select,
+textarea,
+input.input {
+  font-size: 16px;
+}
+.dialog-foot {
+  position: sticky;
+  bottom: 0;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+@media (max-width: 750px) {
+  html {
+    scroll-padding-bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+  .shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  .sidebar {
+    width: 100%;
+    height: auto;
+    position: static;
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    background: var(--paper);
+    padding: 12px max(16px, env(safe-area-inset-right)) 8px
+      max(16px, env(safe-area-inset-left));
+    border: 0;
+  }
+  .brand {
+    padding: 0;
+    gap: 9px;
+    font-size: 24px;
+  }
+  .brand-mark {
+    width: 28px;
+    height: 34px;
+  }
+  .vault-status {
+    width: auto;
+    min-height: 44px;
+    margin: 0 0 0 auto;
+    padding: 5px 1px 5px 10px;
+    gap: 7px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+  }
+  .vault-status .status-icon {
+    display: grid;
+  }
+  .vault-status small {
+    font-size: 12px;
+    margin: 0;
+  }
+  .vault-status strong {
+    display: none;
+  }
+  .vault-status .icon {
+    width: 16px;
+  }
+  .sidebar-body {
+    position: fixed;
+    z-index: 5;
+    inset: auto 0 0;
+    margin: 0;
+    padding: 4px max(10px, env(safe-area-inset-right))
+      max(5px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    background: var(--rail);
+    border-top: 1px solid var(--line);
+  }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 4px 2px;
+    border-radius: 9px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 16px;
+    letter-spacing: 0.05px;
+    font-weight: 580;
+  }
+  .nav-item .icon {
+    width: 19px;
+    height: 19px;
+  }
+  .nav-item.active:after {
+    display: none;
+  }
+  main {
+    padding: 23px max(14px, env(safe-area-inset-right))
+      calc(82px + env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+  }
+  .page-heading {
+    margin-bottom: 18px;
+  }
+  .page-heading h1 {
+    font-size: 34px;
+    letter-spacing: -1.6px;
+  }
+  .form-sec,
+  .empty-card,
+  .list-card {
+    padding: 16px;
+  }
+  .form-footer {
+    padding: 12px 16px;
+  }
+  .section-heading {
+    margin-bottom: 10px;
+  }
+  .section-heading h2,
+  .panel h2 {
+    font-size: 17px;
+  }
+  .section-heading .link-btn {
+    min-height: 32px;
+    padding: 4px 0 4px 8px;
+  }
+  .segmented {
+    gap: 3px;
+  }
+  .mode {
+    min-height: 38px;
+  }
+  .field-top {
+    margin-top: 12px;
+  }
+  .field-hint,
+  .help-text {
+    line-height: 1.55;
+  }
+  textarea {
+    min-height: 118px;
+  }
+  .btn-row {
+    gap: 8px;
+  }
+  .chip {
+    min-height: 32px;
+  }
+  .notice {
+    bottom: calc(73px + env(safe-area-inset-bottom));
+    width: max-content;
+    max-width: 90vw;
+  }
+  dialog {
+    width: calc(100vw - 24px);
+    max-width: 430px;
+    max-height: 84vh;
+    max-height: 84dvh;
+  }
+  .dialog-inner {
+    padding: 19px 17px;
+  }
+  .dialog-foot {
+    padding: 12px 16px;
+  }
+  .dialog-head h2 {
+    font-size: 21px;
+  }
+  .dialog-head .icon-btn {
+    margin-top: -6px;
+    margin-right: -6px;
+  }
+  .qr-step {
+    gap: 9px;
+  }
+  #detail-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #detail-actions button {
+    min-width: 0;
+    white-space: normal;
+    padding: 8px;
+  }
+}
+@media (max-width: 350px) {
+  .form-sec,
+  .form-footer,
+  .empty-card,
+  .list-card {
+    padding-inline: 13px;
+  }
+  .list-head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 470px) and (max-width: 750px) {
+  html {
+    scroll-padding-bottom: 12px;
+  }
+  .sidebar-body {
+    position: static;
+    width: 100%;
+    margin: 0;
+    order: 3;
+    border: 0;
+  }
+  .sidebar {
+    flex-wrap: wrap;
+  }
+  .sidebar .nav-item {
+    flex-direction: row;
+    min-height: 38px;
+    gap: 3px;
+  }
+  main {
+    padding-bottom: 24px;
+  }
+  .notice {
+    bottom: 12px;
+  }
+}

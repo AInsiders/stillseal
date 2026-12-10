@@ -1,0 +1,22 @@
+# Security and verification
+
+**An independent application audit is required before production use.** Current evaluation includes targeted functional and interoperability tests. The upstream MLA audit covered an earlier beta. Upstream documentation identifies gaps in independent review of its Rust post-quantum implementations. The rebuilt application uses the exact recovered engine revision and exposes the mandatory fixed suite through the application UI. [MLA cryptography](https://anssi-fr.github.io/MLA/CRYPTO.html)
+
+## Boundaries
+
+- The archive reader admits the fixed MLA v2 encryption profile. It uses ML-KEM-1024 with X25519, HKDF-SHA-512 and streaming AES-256-GCM. Optional sender authentication uses MLA's paired Ed25519 and ML-DSA-87 signatures. The encrypted manifest's expected signing fingerprint must match the verified sender. Recipient and sender keys have separate cryptographic functions. Imported MLA private-key files and local vault entries bundle the signing and decryption components. The current native reader receives that bundle.
+- The archive payload is restricted USTAR with an encrypted, versioned manifest of original names and a sequence of bounded data records. Plaintext is released only after the native reader validates the complete payload. The desktop app stages verified data privately and uses atomic no-replace publication. Linux checks common remote mount types. It uses host filesystem facilities for directory permission and path checks.
+- Desktop decryption uses a temporary plaintext payload file after authentication. Ordinary failure and cancellation remove it. A forced termination, crash or power loss can leave authenticated plaintext on local storage. Local disk encryption and operating-system pagefile protection remain outside the app. Linux and Windows paths can still be affected by a concurrent writer in directories the user shares.
+- Android reads archives in the recovered isolated process. It restricts input and output to the system local storage provider. Android's Storage Access Framework does not guarantee atomic publication of whole directory trees. A force-stop in the final copy can leave a partial result containing authenticated data. The APK uses a separate application ID and lacks Internet permission.
+- Vault backups use compatible Argon2id and compact authenticated JWE envelopes. Password records are inside the encrypted payload. The app keeps the original vault format for vaults with encryption identities and contacts alone. A vault containing password records requires 0.2.0 or later.
+- Android retains hardware-backed strong biometric unlock on eligible devices. This rebuilt desktop edition uses the password vault. Desktop device-bound unlock and native hardware qualification are outstanding.
+- The app avoids telemetry and external resources. Clipboard managers, keyboard utilities, other apps and operating-system components can retain data passed to them. Managed-language strings may retain transient secrets in memory. Distribution verification and a trusted operating system remain part of the threat model.
+
+## Checks
+
+- The Linux test suite covered correct, incorrect and retired keys, automatic matching, corruption, truncation, multiple recipients, nested and empty directories, desktop filename extensions, canceled writes and retry, no-overwrite publication, vault backup and recovery, a stale writer, category removal, and multipart QR generation.
+- The Linux Qt WebEngine test drove the shared Encrypt and Decrypt screens, the manual private-key selection, password generation, encrypted record creation, native clipboard copying and lock-time cleanup.
+- The large-file exercise crossed the 1 GiB record boundary and restored 1,034 MiB with the original SHA-256.
+- A Linux JVM rebuilt from the recovered Android JNI source exchanged signed archives and recovered encrypted vault records in both directions with the desktop service. The JVM also tested the Android helpers for manual key selection, credential summaries, custom fields and collision-safe path aliases.
+- The Android release uses the exact original native libraries for ARM64 and x86-64, passes APK signature and 16 KiB alignment verification, and declares camera and biometric permissions. Full Android on-device UI and hardware qualification are pending.
+- Windows requires a native Windows test PC to qualify installation, isolation enforcement and rendering. An unsigned evaluation installer does not establish publisher authenticity.

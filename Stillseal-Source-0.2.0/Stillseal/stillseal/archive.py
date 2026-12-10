@@ -1,0 +1,709 @@
+"""Stream the Stillseal USTAR profile through the pinned native MLA engine."""
+
+from base64 import b64decode, b64encode
+from contextlib import contextmanager
+import ctypes
+import errno
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import tarfile
+import tempfile
+import threading
+import unicodedata
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+ENGINE = ROOT / "bin" / ("stillseal-engine.exe" if os.name == "nt" else "stillseal-engine")
+CHUNK = 256 * 1024
+PART = 1024 ** 3
+MAX_FILE = 1024 ** 4
+MAX_ROWS = 20000
+MAX_MANIFEST = 8 * 1024 * 1024
+START = "-----BEGIN MLA ARCHIVE-----"
+END = "-----END MLA ARCHIVE-----"
+FOLDER_ZIP = "stillseal.folder.zip"
+RESERVED = re.compile(r"(?i)^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:[.]|$)")
+_ZIP_OK = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
+_REMOTE_TYPES = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "afs", "ceph", "glusterfs", "ncpfs",
+                 "autofs", "davfs", "fuse.sshfs", "fuse.rclone", "fuse.gvfsd-fuse", "fuse.davfs"}
+
+
+class ArchiveError(ValueError):
+    """A local file or authentication error suitable for display."""
+
+
+def _unique(pairs):
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ArchiveError("The archive manifest contains duplicate fields.")
+    return record
+
+
+def fingerprint(key):
+    return hashlib.sha256(key).hexdigest().upper()
+
+
+def safe_local(value, *, missing=False):
+    """Reject symlink and reparse components and Windows nonlocal volumes."""
+    path = Path(os.path.abspath(value))
+    if os.name == "nt":
+        if path.drive.startswith("\\\\") or not path.drive or ctypes.windll.kernel32.GetDriveTypeW(path.anchor) not in (2, 3):
+            raise ArchiveError("Choose a path on a local drive.")
+        if any(":" in component for component in path.parts[1:]):
+            raise ArchiveError("Choose a regular local file.")
+    elif os.name == "posix" and Path("/proc/self/mountinfo").is_file():
+        # Check before inspecting the path so selecting an automount does not
+        # cause the kernel to contact its backing service.
+        mount, fs = "", ""
+        for line in Path("/proc/self/mountinfo").read_text().splitlines():
+            info, separator, details = line.partition(" - ")
+            if separator:
+                field = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), info.split()[4])
+                if len(field) >= len(mount) and (str(path) == field or str(path).startswith(field.rstrip("/") + "/")):
+                    mount, fs = field, details.split()[0]
+        if fs in _REMOTE_TYPES:
+            raise ArchiveError("Choose a path on a locally mounted filesystem.")
+    for component in (*reversed(path.parents), path):
+        try:
+            info = component.lstat()
+        except FileNotFoundError:
+            if missing and component == path:
+                break
+            raise
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+            raise ArchiveError("Choose a path without symbolic links or reparse points.")
+    return path
+
+
+def read_file(value):
+    path = safe_local(value)
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    source = os.fdopen(fd, "rb")
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        source.close()
+        raise ArchiveError("Choose a regular file.")
+    return source
+
+
+def put_new(target, data):
+    target = safe_local(target, missing=True)
+    with tempfile.TemporaryDirectory(prefix=".stillseal-", dir=target.parent) as temporary:
+        stage = Path(temporary) / "output"
+        with stage.open("xb") as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+        publish(stage, target)
+
+
+def publish(stage, target):
+    safe_local(target, missing=True)
+    if os.name == "nt":
+        os.rename(stage, target)  # Windows fails if the destination exists.
+    else:
+        libc = ctypes.CDLL(None, use_errno=True)
+        if not hasattr(libc, "renameat2"):
+            raise ArchiveError("This system lacks atomic no-overwrite file publication.")
+        result = libc.renameat2(-100, os.fsencode(stage), -100, os.fsencode(target), 1)
+        if result:
+            number = ctypes.get_errno()
+            if number in (errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP):
+                raise ArchiveError("The destination does not support atomic no-overwrite publication.")
+            raise OSError(number, os.strerror(number))
+        fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def _run(operation, *, keys=(), other=(), paths=(), feed=None, cancel=None, progress=None):
+    command = [str(ENGINE), operation, *(str(p) for p in paths)]
+    def pack(values):
+        return b",".join(b64encode(data) for data in values)
+
+    metadata = pack(keys) + b"|" + pack(other) + b"\n"
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          creationflags=flags) as child:
+        lines = []
+        errors = []
+        writing_error = []
+
+        def receive():
+            for raw in child.stdout:
+                line = raw.decode("ascii").strip()
+                if line.startswith("progress\t"):
+                    if progress:
+                        _, done, maximum = line.split("\t")
+                        progress(int(done), int(maximum))
+                else:
+                    lines.append(line)
+
+        def stderr():
+            errors.append(child.stderr.read().decode("utf-8", errors="replace").strip())
+
+        def send():
+            try:
+                with child.stdin as out:
+                    if operation != "generate":
+                        out.write(metadata)
+                        out.flush()
+                    if feed:
+                        feed(out)
+            except BrokenPipeError:
+                pass
+            except Exception as failure:
+                writing_error.append(failure)
+                child.terminate()
+
+        threads = [threading.Thread(target=action) for action in (receive, stderr, send)]
+        for worker in threads:
+            worker.start()
+        while child.poll() is None:
+            if cancel and cancel.wait(0.05):
+                child.kill()
+                break
+            if cancel is None:
+                child.wait()
+        status = child.wait()
+        for worker in threads:
+            worker.join()
+        if cancel and cancel.is_set():
+            raise ArchiveError("Operation canceled.")
+        if writing_error:
+            raise writing_error[0]
+        if status:
+            message = errors[0]
+            allowed = ("Choose", "The archive", "Archive authentication", "Import", "More than", "Only",
+                       "Unsupported recipient", "Unlock", "Invalid", "This is", "The declared", "Payload")
+            raise ArchiveError(message if message.startswith(allowed) else "The archive engine could not complete the operation.")
+    return lines
+
+
+def make_keys():
+    public, private = _run("generate")
+    return b64decode(public, validate=True), b64decode(private, validate=True)
+
+
+def public_from_private(private):
+    return b64decode(_run("derive", keys=[private])[0], validate=True)
+
+
+def validate_public(public):
+    return b64decode(_run("validate", keys=[public])[0], validate=True)
+
+
+def _name(name, *, version=1):
+    if (not isinstance(name, str) or name in {"", ".", ".."} or "/" in name
+            or len(name) > 255 or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"}
+                                     and (version == 1 or char not in "\u200c\u200d") for char in name)):
+        raise ArchiveError("An original filename contains unsupported characters.")
+    if version == 1 and (len(name.encode("utf-8")) > 255 or any(c in name for c in "\\:")
+                         or name.endswith((" ", ".")) or RESERVED.match(name)):
+        raise ArchiveError("A filename needs extended name support on the receiving device.")
+    return name
+
+
+def _portable(name):
+    try:
+        _name(name)
+    except ArchiveError:
+        return False
+    return True
+
+
+def _fold(name):
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+def _items(kind, source, cancel):
+    if kind == "text":
+        data = source.encode("utf-8")
+        if not data or len(data) > MAX_MANIFEST:
+            raise ArchiveError("Enter text no larger than 8 MiB.")
+        return "", [("", "f", len(data), data)]
+    source = safe_local(source)
+    name = _name(source.name, version=2)
+    if kind == "file":
+        with read_file(source) as opened:
+            size = os.fstat(opened.fileno()).st_size
+        return name, [("", "f", size, source)]
+    if kind != "folder" or not source.is_dir():
+        raise ArchiveError("Choose a regular file or a folder.")
+    rows = []
+
+    def walk(parent, relative):
+        if len(relative) >= 100:
+            raise ArchiveError("The folder contains too many nested levels.")
+        for path in sorted(parent.iterdir(), key=lambda entry: entry.name):
+            if (cancel and cancel.is_set()) or len(rows) >= MAX_ROWS:
+                raise ArchiveError("Operation canceled." if cancel and cancel.is_set() else "The folder contains too many entries.")
+            info = path.lstat()
+            if (stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400
+                    or not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode))):
+                raise ArchiveError("Folder archives support regular files and directories.")
+            parts = (*relative, _name(path.name, version=2))
+            directory = stat.S_ISDIR(info.st_mode)
+            rows.append(("/".join(parts), "d" if directory else "f", 0 if directory else info.st_size, path))
+            if directory:
+                walk(path, parts)
+
+    walk(source, ())
+    return name, rows
+
+
+def _header(name, size):
+    entry = tarfile.TarInfo(name)
+    entry.size = size
+    entry.mode = 0o600
+    return entry.tobuf(format=tarfile.USTAR_FORMAT)
+
+
+def _parts(length):
+    for start in range(0, max(1, length), PART):
+        yield min(PART, max(0, length - start))
+
+
+def _padding(length):
+    return b"\0" * (-length % 512)
+
+
+def _transfer(source, output, length, cancel=None):
+    remaining = length
+    while remaining:
+        if cancel and cancel.is_set():
+            raise ArchiveError("Operation canceled.")
+        data = source.read(min(remaining, CHUNK))
+        if not data:
+            raise ArchiveError("The file ended before its declared size.")
+        if output is not None:
+            output.write(data)
+        remaining -= len(data)
+
+
+def _writer(rows, manifest, cancel, progress):
+    def feed(output):
+        goal = sum(row[2] for row in rows) + len(manifest)
+        done = len(manifest)
+        output.write(_header("stillseal.json", len(manifest)))
+        output.write(manifest + _padding(len(manifest)))
+        for index, (_, kind, size, source) in enumerate(rows):
+            if kind == "d":
+                continue
+            with (io.BytesIO(source) if isinstance(source, bytes) else read_file(source)) as data:
+                for part, length in enumerate(_parts(size)):
+                    record = f"items/{index}" + (f".{part}" if part else "")
+                    output.write(_header(record, length))
+                    _transfer(data, output, length, cancel)
+                    output.write(_padding(length))
+                    done += length
+                    if progress:
+                        progress(done, goal)
+                if data.read(1):
+                    raise ArchiveError("An input file changed during encryption.")
+        output.write(b"\0" * 1024)
+    return feed
+
+
+def _safe_zip_member(filename):
+    """Return (path parts, is_dir) for a zip name, or reject slip/absolute/dot paths."""
+    if not isinstance(filename, str) or "\0" in filename or "\\" in filename:
+        raise ArchiveError("The folder zip contains an unsafe path.")
+    is_dir = filename.endswith("/")
+    body = filename[:-1] if is_dir else filename
+    if not body or body.startswith("/") or "//" in body or re.match(r"^[A-Za-z]:($|/)", body):
+        raise ArchiveError("The folder zip contains an unsafe path.")
+    parts = body.split("/")
+    if any(part in ("", ".", "..") for part in parts) or len(parts) > 100:
+        raise ArchiveError("The folder zip contains an unsafe path.")
+    return parts, is_dir
+
+
+def _zip_forbidden(info):
+    if info.flag_bits & 0x1 or info.compress_type not in _ZIP_OK:
+        return True
+    mode = info.external_attr >> 16
+    if not mode:
+        return False
+    if stat.S_ISLNK(mode) or stat.S_ISFIFO(mode) or stat.S_ISCHR(mode) or stat.S_ISBLK(mode) or stat.S_ISSOCK(mode):
+        return True
+    return stat.S_ISDIR(mode) and not info.filename.endswith("/")
+
+
+def _write_folder_zip(rows, zip_path, cancel, progress=None):
+    goal = sum(size for _, kind, size, _ in rows if kind == "f") or 1
+    done = 0
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+        for rel, kind, size, source in rows:
+            if cancel and cancel.is_set():
+                raise ArchiveError("Operation canceled.")
+            if kind == "d":
+                info = zipfile.ZipInfo(rel + "/")
+                info.create_system = 3
+                info.external_attr = (0o40700 << 16) | 0x10
+                zf.writestr(info, b"")
+                continue
+            info = zipfile.ZipInfo(rel)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = 0o100600 << 16
+            with read_file(source) as data, zf.open(info, "w") as dest:
+                _transfer(data, dest, size, cancel)
+                if data.read(1):
+                    raise ArchiveError("An input file changed during encryption.")
+            done += size
+            if progress:
+                progress(done, goal)
+    with zip_path.open("r+b") as handle:
+        os.fsync(handle.fileno())
+    return zip_path.stat().st_size
+
+
+def _zip_feed(zip_path, zip_size, manifest, cancel, progress):
+    def feed(output):
+        goal = zip_size + len(manifest)
+        done = len(manifest)
+        output.write(_header("stillseal.json", len(manifest)))
+        output.write(manifest + _padding(len(manifest)))
+        with read_file(zip_path) as data:
+            for part, length in enumerate(_parts(zip_size)):
+                record = FOLDER_ZIP + (f".{part}" if part else "")
+                output.write(_header(record, length))
+                _transfer(data, output, length, cancel)
+                output.write(_padding(length))
+                done += length
+                if progress:
+                    progress(done, goal)
+            if data.read(1):
+                raise ArchiveError("An input file changed during encryption.")
+        output.write(b"\0" * 1024)
+    return feed
+
+
+def _restore_zip_payload(stream, target, cancel):
+    part = 0
+    total = 0
+    while True:
+        head = stream.read(512)
+        if head == b"\0" * 512:
+            if stream.read(512) != b"\0" * 512 or stream.read(1):
+                raise ArchiveError("Invalid archive termination.")
+            if part == 0:
+                raise ArchiveError("Invalid archive data record.")
+            return
+        try:
+            size = int(head[124:135], 8)
+        except ValueError as error:
+            raise ArchiveError("Invalid archive data record.") from error
+        record = FOLDER_ZIP + (f".{part}" if part else "")
+        if not 0 <= size <= PART or head != _header(record, size):
+            raise ArchiveError("Invalid archive data record.")
+        if total + size > MAX_FILE:
+            raise ArchiveError("The restored content exceeds the allowed size.")
+        _transfer(stream, target, size, cancel)
+        if stream.read(-size % 512) != _padding(size):
+            raise ArchiveError("Invalid archive data padding.")
+        total += size
+        part += 1
+
+
+def _extract_folder_zip(zip_path, root, rows, mapped, cancel):
+    try:
+        zf = zipfile.ZipFile(zip_path, "r")
+    except zipfile.BadZipFile as error:
+        raise ArchiveError("The folder zip is invalid.") from error
+    with zf:
+        members = {}
+        for info in zf.infolist():
+            if _zip_forbidden(info):
+                raise ArchiveError("The folder zip contains an unsupported entry.")
+            parts, is_dir = _safe_zip_member(info.filename)
+            path = "/".join(parts)
+            if path in members or (is_dir and info.file_size):
+                raise ArchiveError("The folder zip contains an unsafe path.")
+            members[path] = (info, is_dir)
+        expected = {path: mode for path, mode, _ in rows}
+        if set(members) != set(expected):
+            raise ArchiveError("The folder zip does not match the archive manifest.")
+        for path, mode, size in rows:
+            if cancel and cancel.is_set():
+                raise ArchiveError("Operation canceled.")
+            info, is_dir = members[path]
+            if (mode == "d") != is_dir:
+                raise ArchiveError("The folder zip does not match the archive manifest.")
+            rel = mapped[path]
+            if rel.is_absolute() or any(part in ("..", "") for part in rel.parts):
+                raise ArchiveError("The folder zip contains an unsafe path.")
+            target = root / rel
+            try:
+                target.relative_to(root)
+            except ValueError as error:
+                raise ArchiveError("The folder zip contains an unsafe path.") from error
+            if mode == "d":
+                target.mkdir(mode=0o700)
+                continue
+            if info.file_size != size:
+                raise ArchiveError("The folder zip does not match the archive manifest.")
+            with zf.open(info, "r") as src, target.open("xb") as dest:
+                _transfer(src, dest, size, cancel)
+                if src.read(1):
+                    raise ArchiveError("The folder zip did not match its declared size.")
+                dest.flush()
+                os.fsync(dest.fileno())
+
+
+def encrypt(kind, source, destination, recipients, signer, cancel=None, progress=None):
+    name, rows = _items(kind, source, cancel)
+    if sum(row[2] for row in rows) > MAX_FILE:
+        raise ArchiveError("The archive exceeds 1 TiB.")
+    paths = [r[0] for r in rows if r[0]]
+    portable = ((not name or _portable(name)) and all(_portable(c) for p in paths for c in p.split("/"))
+                and len({_fold(p) for p in paths}) == len(paths))
+    data = {"version": 1 if portable else 2, "kind": kind, "name": name,
+            "signedBy": fingerprint(public_from_private(signer)) if signer else None,
+            "entries": [r[:3] for r in rows]}
+    if kind == "folder":
+        data["pack"] = "zip"
+    manifest = json.dumps(data, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+    if len(manifest) > MAX_MANIFEST:
+        raise ArchiveError("The folder manifest is too large.")
+    destination = safe_local(destination, missing=True)
+    if kind == "folder" and destination.is_relative_to(safe_local(source)):
+        raise ArchiveError("Choose a destination outside the source folder.")
+    with tempfile.TemporaryDirectory(prefix=".stillseal-", dir=destination.parent) as temporary:
+        stage = Path(temporary) / "archive"
+        if kind == "folder":
+            zip_path = Path(temporary) / "folder.zip"
+            zip_size = _write_folder_zip(rows, zip_path, cancel, progress)
+            if zip_size > MAX_FILE:
+                raise ArchiveError("The archive exceeds 1 TiB.")
+            feed = _zip_feed(zip_path, zip_size, manifest, cancel, progress)
+        else:
+            feed = _writer(rows, manifest, cancel, progress)
+        _run("encrypt", keys=recipients, other=[signer] if signer else [], paths=(stage,),
+             feed=feed, cancel=cancel)
+        if cancel and cancel.is_set():
+            raise ArchiveError("Operation canceled.")
+        publish(stage, destination)
+    return destination
+
+
+def _manifest(stream, signer):
+    head = stream.read(512)
+    try:
+        size = int(head[124:135], 8)
+    except ValueError as error:
+        raise ArchiveError("Invalid archive manifest header.") from error
+    if not 1 <= size <= MAX_MANIFEST or head != _header("stillseal.json", size):
+        raise ArchiveError("Invalid archive manifest header.")
+    data = stream.read(size)
+    if stream.read(-size % 512) != _padding(size):
+        raise ArchiveError("Invalid archive manifest padding.")
+    try:
+        manifest = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
+    except (UnicodeError, ValueError, RecursionError) as error:
+        raise ArchiveError("Invalid encrypted manifest.") from error
+    if not isinstance(manifest, dict):
+        raise ArchiveError("Invalid encrypted manifest.")
+    keys = set(manifest)
+    if keys != {"version", "kind", "name", "signedBy", "entries"} and keys != {
+            "version", "kind", "name", "signedBy", "entries", "pack"}:
+        raise ArchiveError("Invalid encrypted manifest.")
+    kind, name, version = manifest["kind"], manifest["name"], manifest["version"]
+    if type(version) is not int or version not in (1, 2) or kind not in ("text", "file", "folder"):
+        raise ArchiveError("Unsupported archive payload format.")
+    packed = False
+    if "pack" in manifest:
+        if manifest["pack"] != "zip" or kind != "folder":
+            raise ArchiveError("Unsupported archive payload format.")
+        packed = True
+    if manifest["signedBy"] != signer:
+        raise ArchiveError("The encrypted sender identity did not match the verified signature.")
+    if kind == "text":
+        if name != "":
+            raise ArchiveError("Invalid text manifest.")
+    else:
+        _name(name, version=version)
+    rows = manifest["entries"]
+    if not isinstance(rows, list) or len(rows) > MAX_ROWS or (kind != "folder" and len(rows) != 1):
+        raise ArchiveError("Invalid archive entries.")
+    seen, dirs = set(), {""}
+    total = 0
+    for row in rows:
+        if (not isinstance(row, list) or len(row) != 3 or not isinstance(row[0], str)
+                or row[1] not in ("d", "f") or type(row[2]) is not int or row[2] < 0
+                or (row[1] == "d" and row[2])):
+            raise ArchiveError("Invalid archive entry.")
+        path, mode, size = row
+        total += size
+        if kind == "folder":
+            pieces = path.split("/")
+            if len(pieces) > 100:
+                raise ArchiveError("Too many nested folders.")
+            for word in pieces:
+                _name(word, version=version)
+            key = _fold(path) if version == 1 else path
+            if key in seen or path.rpartition("/")[0] not in dirs:
+                raise ArchiveError("Archive paths conflict or lack a parent folder.")
+            seen.add(key)
+            if mode == "d":
+                dirs.add(path)
+        elif path or mode != "f":
+            raise ArchiveError("Invalid standalone item manifest.")
+    if total > MAX_FILE or (kind == "text" and total > MAX_MANIFEST):
+        raise ArchiveError("The restored content exceeds the allowed size.")
+    return kind, name, rows, packed
+
+
+def _output_names(root, rows):
+    limit = (lambda name: len(name.encode("utf-16-le")) // 2) if os.name == "nt" else (lambda name: len(name.encode("utf-8")))
+    mapped = {}
+    occupied = {}
+    reserved = {}
+    groups = [("", root)] + [(p.rpartition("/")[0], p.rpartition("/")[2]) for p, _, _ in rows if p]
+    for original, name in groups[1:]:
+        reserved.setdefault(original, set()).add(_fold(name))
+    renamed = 0
+
+    def choose(name, index, used, blocked):
+        nonlocal renamed
+        fold = _fold(name)
+        invalid = os.name == "nt" and (
+            name.endswith((" ", ".")) or RESERVED.match(name) or any(c in name for c in '\\:<>"|?*')
+        )
+        if invalid or limit(name) > 255 or (os.name == "nt" and fold in used):
+            extension = re.search(r"\.[A-Za-z0-9]{1,12}$", name)
+            extension = extension.group() if extension else ""
+            candidate = f"restored-{index}{extension}"
+            suffix = 1
+            while _fold(candidate) in used or _fold(candidate) in blocked:
+                candidate = f"restored-{index}-{suffix}{extension}"
+                suffix += 1
+            name = candidate
+            renamed += 1
+        used.add(_fold(name))
+        return name
+
+    root = choose(root, 0, set(), set()) if root else ""
+    for index, (path, _, _) in enumerate(rows, 1):
+        if path:
+            parent, _, name = path.rpartition("/")
+            mapped[path] = Path(mapped.get(parent, "")) / choose(
+                name, index, occupied.setdefault(parent, set()), reserved[parent]
+            )
+    return root, mapped, renamed
+
+
+@contextmanager
+def _stage(workdir):
+    with tempfile.TemporaryDirectory(prefix=".stillseal-", dir=workdir) as temporary:
+        yield Path(temporary)
+
+
+def decrypt(source, output, private, trusted, workdir, cancel=None, progress=None):
+    if not private:
+        raise ArchiveError("Generate or import a private identity first.")
+    with _stage(workdir) as work:
+        pinned = work / "ciphertext"
+        with pinned.open("xb") as copy:
+            if isinstance(source, bytes):
+                copy.write(source)
+            else:
+                with read_file(source) as incoming:
+                    size = os.fstat(incoming.fileno()).st_size
+                    if size > MAX_FILE + 512 * 1024 ** 2:
+                        raise ArchiveError("The archive is too large.")
+                    _transfer(incoming, copy, size, cancel)
+                    if incoming.read(1):
+                        raise ArchiveError("The selected archive changed during reading.")
+        payload = work / "payload"
+        reply = _run("decrypt", keys=private, other=trusted, paths=[pinned, payload], cancel=cancel, progress=progress)
+        index = int(reply[-1].split("\t", 1)[1])
+        signer = fingerprint(trusted[index]) if index >= 0 else None
+        with payload.open("rb") as stream:
+            kind, name, rows, packed = _manifest(stream, signer)
+            if kind == "text":
+                text_file = io.BytesIO()
+                _restore_records(stream, rows, lambda _: text_file, lambda _: None, cancel, close=False)
+                try:
+                    return {"text": text_file.getvalue().decode("utf-8"), "signerFingerprint": signer}
+                except UnicodeDecodeError as error:
+                    raise ArchiveError("The text result is not valid UTF-8.") from error
+            if output is None:
+                raise ArchiveError("Choose a destination folder for this archive.")
+            output = safe_local(output)
+            name, mapped, renamed = _output_names(name, rows)
+            with _stage(output) as staging:
+                root = staging / "result"
+                if kind == "folder":
+                    root.mkdir(mode=0o700)
+                if packed:
+                    zip_path = work / "folder.zip"
+                    with zip_path.open("xb") as zip_out:
+                        _restore_zip_payload(stream, zip_out, cancel)
+                        zip_out.flush()
+                        os.fsync(zip_out.fileno())
+                    try:
+                        _extract_folder_zip(zip_path, root, rows, mapped, cancel)
+                    finally:
+                        zip_path.unlink(missing_ok=True)
+                else:
+                    def resolve(path):
+                        return root / mapped[path] if path else root
+                    def file(path):
+                        return resolve(path).open("xb")
+                    _restore_records(stream, rows, file, lambda p: resolve(p).mkdir(mode=0o700), cancel)
+                if cancel and cancel.is_set():
+                    raise ArchiveError("Operation canceled.")
+                publish(root, output / name)
+            return {"name": name, "path": str(output / name), "renamed": renamed, "signerFingerprint": signer}
+
+
+def _restore_records(stream, rows, file, directory, cancel, close=True):
+    for index, (path, mode, size) in enumerate(rows):
+        if cancel and cancel.is_set():
+            raise ArchiveError("Operation canceled.")
+        if mode == "d":
+            directory(path)
+            continue
+        target = file(path)
+        try:
+            for part, length in enumerate(_parts(size)):
+                record = f"items/{index}" + (f".{part}" if part else "")
+                if stream.read(512) != _header(record, length):
+                    raise ArchiveError("Invalid archive data record.")
+                _transfer(stream, target, length, cancel)
+                if stream.read(-length % 512) != _padding(length):
+                    raise ArchiveError("Invalid archive data padding.")
+            if close:
+                target.flush()
+                os.fsync(target.fileno())
+        finally:
+            if close:
+                target.close()
+    if stream.read(1024) != b"\0" * 1024 or stream.read(1):
+        raise ArchiveError("Invalid archive termination.")
+
+
+def armor(data):
+    value = b64encode(data).decode("ascii")
+    return "\n".join([START, *(value[i:i + 76] for i in range(0, len(value), 76)), END])
+
+
+def unarmor(text):
+    if not isinstance(text, str) or len(text) > 12 * 1024 ** 2:
+        raise ArchiveError("Paste a Stillseal message up to 12 MiB or use a file.")
+    lines = text.strip().splitlines()
+    if len(lines) < 3 or lines[0] != START or lines[-1] != END:
+        raise ArchiveError("Paste the complete encrypted message, including the BEGIN and END lines.")
+    try:
+        return b64decode("".join(lines[1:-1]), validate=True)
+    except ValueError as error:
+        raise ArchiveError("The encrypted message contains invalid Base64.") from error

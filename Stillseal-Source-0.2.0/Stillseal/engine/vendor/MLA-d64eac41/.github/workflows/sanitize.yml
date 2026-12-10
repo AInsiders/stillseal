@@ -1,0 +1,68 @@
+name: Ensure repository healthy state over time
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bindings-headers-sync:
+    # Assert .h and .hpp bindings files are the ones generated
+    runs-on: ubuntu-26.04
+    container: rust@sha256:a8a5f0a1e5fe7dfe1d352591e4a1c7dd2c08fd70475cae872cf3458ba0df0546 # v1.98.1 : pin to known-good previous stable release for increased stability and security
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install cbindgen
+      run: cargo install cbindgen
+    - name: Test C header
+      working-directory: bindings/C
+      run: cbindgen --config cbindgen_c.toml | diff - mla.h
+    - name: Test C++ header
+      working-directory: bindings/C
+      run: cbindgen --config cbindgen_cpp.toml | diff - mla.hpp
+
+  changelog-format:
+    # Ensure CHANGELOGs respect the KeepAChangelog format
+    strategy:
+      matrix:
+        changelog: [mla, mlar]
+        include:
+          - changelog: mla
+            path: mla
+          - changelog: mlar
+            path: mlar
+          - changelog: bindings-c
+            path: bindings/C
+          - changelog: bindings-python
+            path: bindings/python
+    runs-on: ubuntu-26.04
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Get ${{ matrix.changelog }} Changelog Entry
+      uses: mindsers/changelog-reader-action@1faaf50aa09d5793d9a100819973df801febfb31 # v2.4.0
+      id: changelog_reader
+      with:
+        # Check format for the last 10 entries
+        validation_depth: 10
+        path: ${{ matrix.path }}/CHANGELOG.md
+    - name: Information
+      env:
+          CL_VERSION: ${{ steps.changelog_reader.outputs.version }}
+          CL_STATUS: ${{ steps.changelog_reader.outputs.status }}
+          CL_CHANGES: ${{ steps.changelog_reader.outputs.changes }}
+      run: |
+          echo -en "\e[1mVersion\e[0m"
+          echo "${CL_VERSION}"
+          echo -e "\e[1mStatus\e[0m"
+          echo "${CL_STATUS}"
+          echo -en "\e[1mBody\e[0m"
+          echo "${CL_CHANGES}"

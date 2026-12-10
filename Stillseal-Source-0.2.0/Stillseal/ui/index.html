@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; frame-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0c161e" />
+    <link rel="icon" href="./assets/logo.png" />
+    <title>StillSeal · Encrypt</title>
+    <link rel="stylesheet" href="./app.css" />
+    <link rel="stylesheet" href="./mobile.css" />
+    <script src="./api.js" defer></script>
+    <script src="./vendor/jsQR.js" defer></script>
+    <script src="./qr.js" defer></script>
+    <script src="./password-generator.js" defer></script>
+    <script src="./passwords.js" defer></script>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#workspace">Skip to workspace</a>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <img class="brand-mark" src="./assets/logo.png" alt="" width="33" height="40" />
+          <span>StillSeal</span>
+        </div>
+        <div class="sidebar-body">
+          <nav aria-label="Primary navigation" id="navigation"></nav>
+        </div>
+        <button
+          id="vault-status"
+          class="vault-status"
+          type="button"
+          aria-label="Open local key vault"
+        ></button>
+      </aside>
+      <div class="main-column">
+        <main id="workspace" tabindex="-1">
+          <header class="page-heading">
+            <h1 id="page-title"></h1>
+            <div class="page-actions">
+              <span id="page-actions"></span>
+              <button id="help" class="link-btn about-button" type="button"
+                aria-label="About security and privacy">About</button>
+            </div>
+          </header>
+          <div id="page-content"></div>
+        </main>
+      </div>
+    </div>
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+  </body>
+</html>

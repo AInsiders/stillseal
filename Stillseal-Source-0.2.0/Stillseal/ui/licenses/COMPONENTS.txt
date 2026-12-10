@@ -1,0 +1,44 @@
+Stillseal for Android, evaluation build 0.1.0
+
+The APK contains these licenses and source archives in assets/licenses.
+The app source distribution contains the Java code, the Rust JNI wrapper,
+the native libraries for both supported ABIs, and offline packaging scripts.
+
+ANSSI Multi Layer Archive (MLA)
+Upstream revision d64eac4166de1a06c4d2572611906e3664528e5e.
+Copyright ANSSI and the MLA contributors. GNU LGPL version 3.
+The APK includes the exact upstream source archive, the GPL and LGPL texts
+and the Stillseal JNI crate source and locked dependency list. The
+libstillseal_mla.so libraries link MLA statically within the shared library.
+Developers can modify and rebuild this library, replace the corresponding
+ABI library in the source package, assemble the APK and sign with a key
+they control. See android/BUILD.md for instructions. The evaluation
+certificate authenticates the distributed build. Installing a build signed
+with a different certificate under the same package ID requires removing
+the earlier installation. Export a password-protected vault backup first.
+Upstream: https://github.com/ANSSI-FR/MLA/tree/d64eac4166de1a06c4d2572611906e3664528e5e
+
+native-notices.zip contains the Cargo metadata and license notices of
+registry packages in the locked Android dependency trees for both ABIs,
+the Rust 1.100 standard library notices, and the Android NDK r30 notices.
+Registry package sources can be downloaded by name and version from
+https://static.crates.io/crates/NAME/NAME-VERSION.crate and verified
+against the SHA-256 checksum in Cargo.lock. Rust 1.100.0 source is
+available at https://github.com/rust-lang/rust/tree/1.100.0 .
+
+Bouncy Castle lightweight API 1.87
+The Android vault uses the Argon2id generator. BouncyCastle-LICENSE.txt
+is from the official bcprov-jdk18on artifact.
+https://www.bouncycastle.org/ and https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk18on/1.87/
+
+ZXing Core 3.5.4
+Copyright ZXing authors. Apache License 2.0, included here.
+The application uses ZXing's QR encoder.
+https://github.com/zxing/zxing/tree/zxing-3.5.4
+
+DM Sans
+SIL Open Font License 1.1. The font and its original OFL are packaged
+under assets/assets. https://github.com/googlefonts/dm-fonts
+
+Android WebView, Android framework, hardware keystore and biometrics are
+provided by the device operating system.

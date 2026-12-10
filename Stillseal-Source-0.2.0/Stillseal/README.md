@@ -1,0 +1,43 @@
+# StillSeal 0.2.0
+
+StillSeal is an offline encryption and password-vault application for Windows, Linux and Android. This release reconstructs the app from the previously distributed Stillseal Android 0.1.3 package. It reuses the packaged dark interface and the supplied native engine source and rebuilds the desktop integration.
+
+**Evaluation release.** Production approval requires an independent audit of the application, exact cryptographic dependencies and platform packaging. Confirm the SHA-256 file before installing. The Windows installer is unsigned. The Android APK uses a new evaluation signer and a separate package ID so the previous app can stay installed during recovery.
+
+## Install and open
+
+- On 64-bit Windows, run the setup executable and open StillSeal through the Start menu. Setup installs the bundled Python and Qt runtimes and registers application filters through Windows Filtering Platform. Setup requires administrator access and the Windows Base Filtering Engine service. Windows Defender Firewall, antivirus and PowerShell are unnecessary for launch. The launcher checks the filters before starting.
+- On Linux x86-64, extract the archive and launch StillSeal in the extracted folder. Keep the accompanying _internal directory. The bundle uses glibc 2.39 or later, the normal graphical session libraries, and libseccomp.so.2. Its process tree cannot create IPv4, IPv6 or packet sockets.
+- On Android 11 or newer, install the signed APK. The native library supports 64-bit ARM and x86-64. StillSeal has its own local vault. Export a full encrypted vault backup from the original installation if you have a vault there. Restore that backup into the new installation before making a fresh vault.
+
+## Use StillSeal
+
+1. In **Key Vault**, create a vault or restore a full encrypted backup. To receive encrypted content, generate an identity and export its public key. Keep a separate backup protected by a strong password.
+2. In **Contacts**, add public keys from files or scan a looping public-key QR code. The scanner shows how many parts it has collected. Compare the full SHA-256 fingerprint with the recipient through an independent trusted channel.
+3. In **Encrypt**, choose text, a file or a folder. Select one or more recipients and optionally sign with a separate signing key in your identity. Drop a regular file into Encrypt to encrypt its bytes regardless of its extension.
+4. In **Decrypt**, paste the complete encrypted text or open an encrypted archive. Use **Match automatically** or choose a single private key from the same style of picker as Encrypt. Retired identities remain selectable. Signed archives require that the sender’s verification key be saved.
+5. Open **Key Vault → Manage passwords** to add logins and custom categories. Entries can include favorites, websites, notes and custom fields. The password generator runs on the device. Full vault backups include categories and entries. Single-identity backups include the selected identity only.
+
+The application locks after five minutes of inactivity. Android also locks when the app goes into the background or the screen turns off. The clipboard timer expires after 45 seconds. Locking clears StillSeal’s clipboard entry when the operating system allows access. The desktop app preserves another program’s replacement clipboard item.
+
+Version 1 payloads keep the portable StillSeal layout. Version 2 uses the same records and adds extended file names, including names that differ by case or Unicode normalization. Windows and Android give incompatible names safe aliases when restoring. The encrypted archive keeps the original names and the app reports any adjustments. The application handles regular files and directories, including nested archives, hidden and extensionless files, and empty directories. It rejects links and special files.
+
+## Build from this source bundle
+
+The source bundle includes the original APK needed for Android reconstruction, the official MLA source embedded in that APK, Android additions and bytecode patches, and the desktop source. Signing keys are stored separately. Asset notices are under ui/licenses. The Qt/Python wheel distributions have their own licenses.
+
+To rebuild the desktop app, use Python 3.12 or 3.13, install requirements.txt in a virtual environment and build the native engine with Rust 1.100.1 or compatible. The application checks that Qt WebEngine reports 6.140.0 and Chromium security patch level 157.0.8103.50.
+
+\`\`\`sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cargo build --locked --release --manifest-path engine/Cargo.toml
+install -m 755 engine/target/release/stillseal-engine bin/
+.venv/bin/python -m stillseal
+\`\`\`
+
+For a Linux bundle, install PyInstaller 6.21.0 in the build environment and run tools/build_linux.py with the output archive path. Windows packaging uses tools/windows/package.py with a prepared Windows x64 embeddable Python 3.13.17 runtime, the pinned Windows wheel dependencies and a Windows build of the Rust executable. Supply MinGW and NSIS 3.11 in the packaging environment. Some MinGW distributions require the constants in tools/windows/wfp_constants.h. The build environment needs network access only when downloading its dependencies.
+
+For Android, use Apktool 3.0.3, Android SDK Platform 36, Build Tools 36.0.0, OpenJDK 21, Python 3.11 or later and a PKCS#12 signing key. The build verifies the original APK and decoder checksums, applies the patches, compiles the Java additions, preserves and compares both original native libraries, aligns the archive and verifies the signature. Run android/build.py --help for the input paths.
+
+[Security boundaries and verification](SECURITY.md)

@@ -1,0 +1,22 @@
+[package]
+name = "stillseal-engine"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+mla = { path = "vendor/MLA-d64eac41/mla" }
+sha2 = "0.11"
+ed25519-dalek = { version = "3", default-features = false }
+x25519-dalek = { version = "3", default-features = false, features = ["static_secrets"] }
+ml-dsa = { version = "=0.1.2", default-features = false, features = ["alloc"] }
+base64 = "0.22"
+zeroize = "1.9"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 1
