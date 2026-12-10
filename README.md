@@ -9,12 +9,13 @@ Installers are published on the [Releases](https://github.com/AInsiders/stillsea
 - **Windows:** [stillseal_windows.exe](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_windows.exe)
 - **Android:** [stillseal_android.apk](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_android.apk) — package `org.stillseal.rebuilt`. Uninstall first only if a different signer is already installed; the build never uninstalls the app for you.
 - **Linux:** [stillseal_linux](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_linux) graphical installer and [stillseal_linux.tar.xz](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_linux.tar.xz). Needs glibc 2.39 or later and `libseccomp2`. Download both files into the same folder, then run `stillseal_linux`.
+- **SDK:** [stillseal_sdk.zip](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_sdk.zip) — Python API and CLI for the same archive format. It does not replace the apps. See [`sdk/README.md`](sdk/README.md).
 
 Version 0.2.6 lets you select the folder itself (nested folders included) and decrypts those archives instead of reporting an unsupported payload. The in-app password manager is removed. Settings, zip-then-encrypt, Gutmann shred, and in-app progress bars remain.
 
 ## Source
 
-Application source is under [`Stillseal-Source-0.2.0/Stillseal`](Stillseal-Source-0.2.0/Stillseal).
+Application source is under [`Stillseal-Source-0.2.0/Stillseal`](Stillseal-Source-0.2.0/Stillseal). The developer SDK source is under [`sdk`](sdk).
 
 ## License
 

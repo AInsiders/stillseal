@@ -43,6 +43,7 @@ stillseal_windows.exe
 stillseal_android.apk
 stillseal_linux
 stillseal_linux.tar.xz
+stillseal_sdk.zip
 stillseal_*.sha256
 
 # Duplicate source dump

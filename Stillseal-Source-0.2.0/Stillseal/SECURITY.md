@@ -13,6 +13,7 @@
 - Vault backups use compatible Argon2id and compact authenticated JWE envelopes. The optional accent-color settings record is inside the encrypted payload. The app keeps the original vault format for vaults with encryption identities and contacts alone. A vault containing a settings record requires 0.2.3 or later. Old backups without settings restore as Blue. Leftover password-manager records from 0.2.0–0.2.5 are ignored and dropped on the next vault write.
 - Android retains hardware-backed strong biometric unlock on eligible devices. This rebuilt desktop edition uses the password vault. Desktop device-bound unlock and native hardware qualification are outstanding.
 - The app avoids telemetry and external resources. Clipboard managers, keyboard utilities, other apps and operating-system components can retain data passed to them. Managed-language strings may retain transient secrets in memory. Distribution verification and a trusted operating system remain part of the threat model.
+- The published StillSeal SDK uses the same native engine and archive payload as the app. It does not open a vault, include the GUI, or store identities. Callers supply keys as files or bytes. Engine key material is passed on stdin, not as command-line arguments.
 
 ## Checks
 

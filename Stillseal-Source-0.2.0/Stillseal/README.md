@@ -40,4 +40,6 @@ For a Linux bundle, install PyInstaller 6.21.0 in the build environment and run 
 
 For Android, use Apktool 3.0.3, Android SDK Platform 36, Build Tools 36.0.0, OpenJDK 21, Python 3.11 or later and a PKCS#12 signing key. The build verifies the original APK and decoder checksums, applies the patches, compiles the Java additions, preserves and compares both original native libraries, aligns the archive and verifies the signature. Run android/build.py --help for the input paths.
 
+A Python SDK for the same archives (no vault or UI) lives at [`sdk`](../../sdk).
+
 [Security boundaries and verification](SECURITY.md)

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stillseal-sdk"
+version = "0.2.6"
+description = "Encrypt and decrypt StillSeal archives from Python or the command line"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "LicenseRef-StillSeal-Proprietary" }
+authors = [{ name = "AInsiders" }]
+
+[project.scripts]
+stillseal-sdk = "stillseal_sdk.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/AInsiders/stillseal"
+Releases = "https://github.com/AInsiders/stillseal/releases"
+
+[tool.setuptools.packages.find]
+include = ["stillseal_sdk*"]
