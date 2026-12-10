@@ -24,7 +24,7 @@ Version 1 payloads keep the portable StillSeal layout. Version 2 uses the same r
 
 ## Build from this source bundle
 
-The source bundle includes the original APK needed for Android reconstruction, the official MLA source embedded in that APK, Android additions and bytecode patches, and the desktop source. Signing keys are stored separately. Asset notices are under ui/licenses. The Qt/Python wheel distributions have their own licenses.
+The source bundle includes the original APK needed for Android reconstruction, the official MLA source embedded in that APK, Android additions and bytecode patches, and the desktop source. Signing keys are stored separately. Asset notices are under ui/licenses. The Qt/Python wheel distributions have their own licenses. Original StillSeal code is proprietary (Copyright 2026 AInsiders, All Rights Reserved); see [LICENSE](../../LICENSE) at the repository root.
 
 To rebuild the desktop app, use Python 3.12 or 3.13, install requirements.txt in a virtual environment and build the native engine with Rust 1.100.1 or compatible. The application checks that Qt WebEngine reports 6.140.0 and Chromium security patch level 157.0.8103.50.
 

@@ -15,3 +15,8 @@ Version 0.2.1 adds optional Gutmann shred-after-encrypt on the desktop for a sin
 ## Source
 
 Application source is under [`Stillseal-Source-0.2.0/Stillseal`](Stillseal-Source-0.2.0/Stillseal).
+
+## License
+
+StillSeal original code is proprietary. Copyright 2026 AInsiders. All rights reserved.
+You may view this public repository. Copying, modification, distribution, sublicensing, or sale is not granted except with written permission. A GitHub fork or clone is not a grant to ship StillSeal or derivatives. See [LICENSE](LICENSE). Third-party components keep their own licenses (see `Stillseal-Source-0.2.0/Stillseal/ui/licenses`).

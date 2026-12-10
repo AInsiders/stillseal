@@ -1,0 +1,29 @@
+Copyright (c) 2026 AInsiders. All rights reserved.
+
+StillSeal is proprietary, source-available software.
+
+Permission is granted to view the contents of this public repository,
+including browsing, cloning, and GitHub forks, solely for personal
+inspection of the code.
+
+No permission is granted to copy, modify, merge, publish, distribute,
+sublicense, sell, or use this software, in whole or in part, in any
+other product or service, except as the copyright holder expressly
+allows in writing.
+
+A GitHub view, clone, or fork of this repository is not a license to
+ship StillSeal, redistribute it, or create or ship derivative works.
+
+This license covers original StillSeal code only. Third-party components
+included in this repository (including, without limitation, Qt, MLA,
+Bouncy Castle, ZXing, fonts, Rust crates, and other notices under
+Stillseal-Source-0.2.0/Stillseal/ui/licenses and vendor trees) remain
+under their own licenses, which continue to apply to those components.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
