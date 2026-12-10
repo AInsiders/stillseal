@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import tarfile
 import threading
 import tkinter as tk
@@ -19,9 +20,26 @@ ARCHIVE_NAME = "Stillseal-Linux-0.2.0-x86_64.tar.xz"
 
 
 def program_directory() -> Path:
-    if getattr(__import__("sys"), "frozen", False):
-        return Path(__import__("sys").executable).resolve().parent
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent
+
+
+def logo_path() -> Path | None:
+    candidates = []
+    if getattr(sys, "frozen", False):
+        meipass = Path(getattr(sys, "_MEIPASS", program_directory()))
+        candidates += [meipass / "logo.png", program_directory() / "logo.png"]
+    here = Path(__file__).resolve()
+    candidates += [
+        here.parent / "logo.png",
+        here.parents[2] / "ui" / "assets" / "logo.png",
+        Path.cwd() / "ui" / "assets" / "logo.png",
+    ]
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
 
 
 def default_archive() -> Path | None:
@@ -79,7 +97,20 @@ class Setup(tk.Tk):
 
     def _build(self) -> None:
         pad = {"padx": 28, "pady": 0}
-        tk.Label(self, text="Install StillSeal", bg=BG, fg=FG, font=("Segoe UI", 22, "bold"), anchor="w").pack(fill="x", padx=28, pady=(28, 6))
+        header = tk.Frame(self, bg=BG)
+        header.pack(fill="x", padx=28, pady=(24, 6))
+        logo = logo_path()
+        if logo is not None:
+            try:
+                image = tk.PhotoImage(file=str(logo))
+                factor = max(1, image.height() // 56)
+                if factor > 1:
+                    image = image.subsample(factor, factor)
+                self._logo = image
+                tk.Label(header, image=image, bg=BG).pack(side="left", padx=(0, 14))
+            except tk.TclError:
+                self._logo = None
+        tk.Label(header, text="Install StillSeal", bg=BG, fg=FG, font=("Segoe UI", 22, "bold"), anchor="w").pack(side="left", fill="x", expand=True)
         tk.Label(
             self,
             text="Installs StillSeal for this account and adds an application menu entry.\nThe vault stays in your profile and is not removed if you uninstall later.",

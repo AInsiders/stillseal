@@ -1,0 +1,34 @@
+"""Confirm the Linux archive carries the current desktop UI."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import tarfile
+from pathlib import Path
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=Path)
+    parser.add_argument("source", type=Path)
+    args = parser.parse_args()
+    want = hashlib.sha256(args.source.read_bytes()).hexdigest()
+    with tarfile.open(args.archive, "r:xz") as bundle:
+        hits = [
+            member
+            for member in bundle.getmembers()
+            if member.isfile() and member.name.replace("\\", "/").endswith("/ui/app.js")
+        ]
+        if len(hits) != 1:
+            raise SystemExit("expected one ui/app.js, found: " + ", ".join(member.name for member in hits))
+        got = hashlib.sha256(bundle.extractfile(hits[0]).read()).hexdigest()
+    print(hits[0].name)
+    print("source_ui_app_js", want)
+    print("bundle_ui_app_js", got)
+    if got != want:
+        raise SystemExit("ui/app.js does not match the source tree")
+    print("UI_APP_JS_MATCH")
+
+
+if __name__ == "__main__":
+    main()
