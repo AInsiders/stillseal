@@ -111,6 +111,8 @@ final class FolderZip {
   static JSONObject encrypt(Context context, String kind, String text, Uri input,
       List<byte[]> recipients, byte[] signer, Uri destination, String name,
       ArchiveOps.Progress progress, AtomicBoolean cancel) throws Exception {
+    if ("folder".equals(kind))
+      throw new IOException("Folder encryption is not available. Encrypt a file or text.");
     File zip = "folder".equals(kind) ? ArchiveOps.temp(context) : null;
     try {
       return ArchiveOps.encryptWithStage(context, kind, text, input, recipients, signer,

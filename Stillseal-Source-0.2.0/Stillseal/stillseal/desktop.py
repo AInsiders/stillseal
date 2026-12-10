@@ -276,14 +276,14 @@ class Bridge(QObject):
     def _register(self, value):
         path = archive.safe_local(value)
         info = path.stat()
-        if not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode)):
-            raise VaultError("Choose a regular file or folder.")
+        if not stat.S_ISREG(info.st_mode):
+            raise VaultError("Choose a regular file.")
         if len(self.files) >= 32:
             self.files.pop(next(iter(self.files)))
         token = secrets.token_hex(16)
         self.files[token] = path
-        return {"kind": "folder" if path.is_dir() else "file", "name": path.name,
-                "size": info.st_size if path.is_file() else None, "token": token}
+        return {"kind": "file", "name": path.name,
+                "size": info.st_size, "token": token}
 
     def drop(self, value):
         if not self.busy:
@@ -360,13 +360,10 @@ class Bridge(QObject):
             claimed = self.busy = True
             epoch = self.epoch
             if op == "pickInput":
-                folder = data.get("mode") == "folder"
-                title = (
-                    "Choose the folder itself to encrypt (subfolders are included)"
-                    if folder
-                    else "Choose input"
-                )
-                value = self._pick(title, directory=folder)
+                if data.get("mode") == "folder":
+                    raise VaultError("Choose a file or text. Folder encryption is not available.")
+                title = "Choose input"
+                value = self._pick(title, directory=False)
                 result = self._register(value) if value and epoch == self.epoch else None
                 self.busy = False
                 self.reply.emit(ident, True, _json(result))

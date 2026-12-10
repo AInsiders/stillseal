@@ -11,7 +11,7 @@ Installers are published on the [Releases](https://github.com/AInsiders/stillsea
 - **Linux:** [stillseal_linux](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_linux) graphical installer and [stillseal_linux.tar.xz](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_linux.tar.xz). Needs glibc 2.39 or later and `libseccomp2`. Download both files into the same folder, then run `stillseal_linux`.
 - **SDK:** [stillseal_sdk.zip](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_sdk.zip) — Python API and CLI for the same archive format. It does not replace the apps. See [`sdk/README.md`](sdk/README.md).
 
-Version 0.2.6 lets you select the folder itself (nested folders included) and decrypts those archives instead of reporting an unsupported payload. The in-app password manager is removed. Settings, zip-then-encrypt, Gutmann shred, and in-app progress bars remain.
+Version 0.2.7 adds **Revoke** and **Delete** for vault identities, and **Delete contact** for the address book. Encrypt is **text or file only**; folder encryption is removed. Existing folder archives still decrypt. Gutmann shred and in-app progress bars remain.
 
 ## Source
 

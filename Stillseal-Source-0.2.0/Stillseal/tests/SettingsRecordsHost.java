@@ -66,6 +66,21 @@ public final class SettingsRecordsHost {
     SettingsRecords.removeVaultFile(vaultFile.toFile(), expected);
     need(!Files.exists(vaultFile), "matching vault file removed");
 
+    JSONObject vault = new JSONObject()
+        .put("identities", new JSONObject().put(
+            "AABBCCDDEEFF00112233445566778899AABBCCDDEEFF00112233445566778899",
+            new JSONObject().put("name", "Mine").put("active", true)
+                .put("public", "pub").put("private", "priv").put("created", "t")))
+        .put("contacts", new JSONObject());
+    JSONObject keyData = new JSONObject()
+        .put("id", "AABBCCDDEEFF00112233445566778899AABBCCDDEEFF00112233445566778899");
+    SettingsRecords.operate(vault, "revokeKey", keyData);
+    need(!vault.getJSONObject("identities")
+            .getJSONObject(keyData.getString("id")).getBoolean("active"),
+        "identity revoked");
+    SettingsRecords.operate(vault, "deleteIdentity", keyData);
+    need(vault.getJSONObject("identities").length() == 0, "identity deleted");
+
     System.out.println("SettingsRecords host checks passed.");
   }
 }

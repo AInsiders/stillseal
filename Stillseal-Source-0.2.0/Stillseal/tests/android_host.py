@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from stillseal import archive
 from stillseal.service import Service
 
 with tempfile.TemporaryDirectory(prefix="stillseal-android-host-") as sandbox:
@@ -22,8 +23,11 @@ with tempfile.TemporaryDirectory(prefix="stillseal-android-host-") as sandbox:
     files = {"Case.txt": b"one", "case.txt": b"two", "no-extension": b"data", "posix:beta.bin": bytes(range(256))}
     for name, value in files.items():
         (folder / name).write_bytes(value)
-    service.run("encrypt", {"mode":"folder", "recipientIds":[recipient], "signerId":signer},
-                {"source":folder,"out":root/"desktop.mla"})
+    archive.encrypt(
+        "folder", folder, root / "desktop.mla",
+        [service.vault.public(recipient)], service.vault.signing(signer),
+        workdir=service.vault.directory,
+    )
     subprocess.run(["java", "--add-opens", "java.base/java.io=ALL-UNNAMED",
                     "-cp", os.environ["STILLSEAL_ANDROID_CLASSPATH"],
                     "-Djava.library.path=" + os.environ["STILLSEAL_ANDROID_JNI"],

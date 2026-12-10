@@ -26,7 +26,7 @@ change("  function addContact(qr = false, name = '') {",
        """  function privateChoice(id) {
     if (id === null) return 'Match automatically';
     const choice = vault.identities.find(row => row.id === id);
-    return choice ? choice.name + (choice.active === false ? ' (retired)' : '') : 'Selected key unavailable';
+    return choice ? choice.name + (choice.active === false ? ' (revoked)' : '') : 'Selected key unavailable';
   }
   function pickPrivateKey() {
     gate(() => {
@@ -40,7 +40,7 @@ change("  function addContact(qr = false, name = '') {",
           '><span class="avatar">' + (key.id ? esc(initials(key.name)) : icon('key', 16)) +
           '</span><span class="row-label"><strong>' + esc(key.name) +
           '</strong><small>' + (key.id
-            ? (key.active === false ? 'Retired · ' : '') + esc(key.id.slice(0, 24)) + '…'
+            ? (key.active === false ? 'Revoked · ' : '') + esc(key.id.slice(0, 24)) + '…'
             : 'Try the private keys in your vault.') + '</small></span></label>',
         ).join('') + '</div>',
         confirm: 'Apply selection',

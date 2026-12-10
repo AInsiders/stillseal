@@ -15,7 +15,7 @@ from .errors import SdkError
 from .qr import qr_parts, qr_read
 from .runtime import bind, call
 
-__version__ = "0.2.6"
+__version__ = "0.2.7"
 
 Progress = Callable[..., None]
 
@@ -86,24 +86,6 @@ def encrypt_file(
     return call(
         lambda archive: archive.encrypt(
             "file", source, Path(destination), list(recipients), signer,
-            progress=progress, workdir=workdir,
-        )
-    )
-
-
-def encrypt_folder(
-    source: str | Path,
-    destination: str | Path,
-    recipients: Sequence[bytes],
-    *,
-    signer: bytes | None = None,
-    progress: Progress | None = None,
-    workdir: str | Path | None = None,
-) -> Path:
-    """Zip the folder, then encrypt. Destination must be outside the source folder."""
-    return call(
-        lambda archive: archive.encrypt(
-            "folder", source, Path(destination), list(recipients), signer,
             progress=progress, workdir=workdir,
         )
     )
@@ -184,7 +166,6 @@ __all__ = [
     "armor",
     "decrypt",
     "encrypt_file",
-    "encrypt_folder",
     "encrypt_text",
     "fingerprint",
     "generate_identity",

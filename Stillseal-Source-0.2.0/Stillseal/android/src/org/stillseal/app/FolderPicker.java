@@ -44,14 +44,9 @@ final class FolderPicker {
 
   static void validateSource(AppBridge.Job job, Uri selection) throws IOException {
     if ("drop".equals(job.op) && job.initialDirectory != null) {
-      String confirmed = selectedId(selection);
-      String dropped = DocumentsContract.getDocumentId(job.initialDirectory);
-      if (confirmed == null || !storageId(dropped).equals(storageId(confirmed))) {
-        throw new IOException("Choose the dropped folder itself to include all of its contents.");
-      }
-    } else if ("pickInput".equals(job.op) && "folder".equals(job.data.optString("mode"))
-        && selectedId(selection) == null) {
-      throw new IOException("Open the source folder on internal storage or your SD card and tap Use this folder.");
+      throw new IOException("Choose a file or text. Folder encryption is not available.");
+    } else if ("pickInput".equals(job.op) && "folder".equals(job.data.optString("mode"))) {
+      throw new IOException("Choose a file or text. Folder encryption is not available.");
     }
   }
 

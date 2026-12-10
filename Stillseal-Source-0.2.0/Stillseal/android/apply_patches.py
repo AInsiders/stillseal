@@ -303,7 +303,7 @@ replace(bridge, """    packed-switch v10, :pswitch_data_0
     :unsupported_recovered
 
     .line 625""")
-bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.6"'))
+bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.7"'))
 manifest = target / "AndroidManifest.xml"
 replace(manifest, 'package="org.stillseal.app"', f'package="{package_id}"')
 replace(manifest, 'android:icon="@mipmap/ic_launcher"',
@@ -324,7 +324,7 @@ replace(
     '        <service android:exported="false" android:isolatedProcess="true" android:name="org.stillseal.app.IsolatedReader" android:process=":archive_reader" android:stopWithTask="true"/>\n'
     '        <service android:exported="false" android:foregroundServiceType="dataSync" android:name="org.stillseal.app.EncryptKeepAliveService" android:stopWithTask="false"/>',
 )
-replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 6\n  versionName: 0.2.6")
+replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 7\n  versionName: 0.2.7")
 replace(target / "res/values/strings.xml", ">Stillseal</string>", ">StillSeal</string>")
 ops = target / "smali/org/stillseal/app/ArchiveOps.smali"
 replace(ops, ".method private static read(", ".method static read(")
@@ -953,7 +953,7 @@ replace(payload, """    .line 392
 replace(
     target / "smali/org/stillseal/app/FilesAPI.smali",
     'const-string p1, "In the picker, open Internal storage or your SD card, then choose the item inside a folder."',
-    'const-string p1, "In the picker, open Internal storage or your SD card. Select a file from inside a folder, or tap Use this folder to choose the folder itself (nested folders are included)."',
+    'const-string p1, "In the picker, open Internal storage or your SD card, then choose a file."',
 )
 replace(
     target / "smali/org/stillseal/app/FilesAPI.smali",
@@ -1023,12 +1023,12 @@ replace(
 replace(
     bridge,
     'const-string p4, "Choose the folder using the Android folder picker."',
-    'const-string p4, "Choose the folder itself using the Android folder picker. Nested folders are included."',
+    'const-string p4, "Choose a destination folder using the Android folder picker."',
 )
 replace(
     bridge,
     'const-string p4, "Confirm the folder to grant access to its contents."',
-    'const-string p4, "Tap Use this folder to select this folder, including nested folders."',
+    'const-string p4, "Confirm the destination folder to grant access to it."',
 )
 replace(
     bridge,

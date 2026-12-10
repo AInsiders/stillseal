@@ -44,6 +44,7 @@ class AndroidSettingsHost(unittest.TestCase):
             self.skipTest("Android SDK platforms/android.jar is not installed")
         sources = [
             ANDROID / "src" / "org" / "stillseal" / "app" / "SettingsRecords.java",
+            ANDROID / "src" / "org" / "stillseal" / "app" / "IdentityRecords.java",
             HERE / "SettingsRecordsHost.java",
         ]
         java = _java()
@@ -72,6 +73,7 @@ class AndroidSettingsHost(unittest.TestCase):
                 timeout=60,
             )
             self.assertTrue((classes / "org" / "stillseal" / "app" / "SettingsRecords.class").is_file())
+            self.assertTrue((classes / "org" / "stillseal" / "app" / "IdentityRecords.class").is_file())
             self.assertFalse((ANDROID / "src" / "org" / "stillseal" / "app" / "PasswordRecords.java").is_file())
 
     def test_shared_ui_has_settings_chrome(self):
@@ -80,6 +82,12 @@ class AndroidSettingsHost(unittest.TestCase):
         self.assertIn("wipe-vault", text)
         self.assertIn("WIPE ME", text)
         self.assertIn("local vault/database file", text)
+        self.assertIn("revoke-key", text)
+        self.assertIn("delete-identity", text)
+        self.assertIn("Delete contact", text)
+        self.assertIn("opts = ['text', 'file']", text)
+        self.assertNotIn("mode-folder", text)
+        self.assertIn("Folder encryption is not available", text)
         css = (HERE.parent / "ui" / "app.css").read_text(encoding="utf-8")
         self.assertIn(".accent-picker", css)
         mobile = (HERE.parent / "ui" / "mobile.css").read_text(encoding="utf-8")

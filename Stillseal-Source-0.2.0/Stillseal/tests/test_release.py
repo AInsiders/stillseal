@@ -77,8 +77,11 @@ class Release(unittest.TestCase):
         for name, data in sample.items():
             (sub / name).write_bytes(data)
         sealed = self.root / "folder.mla"
-        self.call("encrypt", {"mode": "folder", "recipientIds": [self.first, self.second]},
-                  {"source": source, "out": sealed})
+        archive.encrypt(
+            "folder", source, sealed,
+            [self.service.vault.public(self.first), self.service.vault.public(self.second)],
+            None, workdir=self.service.vault.directory,
+        )
         for i, private in enumerate([self.first, self.second]):
             destination = self.root / str(i)
             destination.mkdir()

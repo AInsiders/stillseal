@@ -59,6 +59,29 @@ class KeyIdentity(unittest.TestCase):
         self.assertEqual({row["id"] for row in status["contacts"]}, {contact})
         self.assertEqual(status["identities"], [])
 
+    def test_revoke_and_delete_identity_and_contact(self):
+        ident = self.call("generateKey", {"name": "Mine"})
+        public, _private = archive.make_keys()
+        source = self.root / "friend.mlapub"
+        source.write_bytes(public)
+        contact = self.call("importPublic", {"name": "Friend"}, {"source": source})
+        self.call("revokeKey", {"id": ident})
+        status = self.service.vault.status()
+        row = next(item for item in status["identities"] if item["id"] == ident)
+        self.assertFalse(row["active"])
+        with self.assertRaises(VaultError) as raised:
+            self.call("revokeKey", {"id": ident})
+        self.assertIn("already revoked", str(raised.exception))
+        with self.assertRaises(VaultError):
+            self.call(
+                "encrypt",
+                {"mode": "text", "text": "no", "recipientIds": [ident]},
+            )
+        self.call("deleteIdentity", {"id": ident})
+        self.assertEqual(self.service.vault.status()["identities"], [])
+        self.call("removeContact", {"id": contact})
+        self.assertEqual(self.service.vault.status()["contacts"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

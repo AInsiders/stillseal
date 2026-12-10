@@ -12,8 +12,15 @@ from unittest import mock
 
 from stillseal import archive
 from stillseal.service import Service
+from stillseal.vault import VaultError
 
 PASSWORD = "fixture-only spruce opal 297"
+
+
+def _seal_folder(service, source, dest, *idents, signer=None):
+    keys = [service.vault.public(ident) for ident in idents]
+    sign = service.vault.signing(signer) if signer else None
+    return archive.encrypt("folder", source, dest, keys, sign, workdir=service.vault.directory)
 
 
 def _tree(path):
@@ -165,8 +172,7 @@ class FolderZipRoundTrip(unittest.TestCase):
         (docs / "notes.txt").write_bytes(b"notes")
         (nested / "leaf.bin").write_bytes(bytes(range(256)))
         sealed = self.root / "project.mla"
-        self.service.run("encrypt", {"mode": "folder", "recipientIds": [self.recipient]},
-                         {"source": source, "out": sealed})
+        _seal_folder(self.service, source, sealed, self.recipient)
         destination = self.root / "chosen-restore"
         destination.mkdir()
         result = self.service.run("decrypt", {"mode": "file", "privateKeyId": self.recipient},
@@ -196,6 +202,20 @@ class FolderZipRoundTrip(unittest.TestCase):
                                                 "privateKeyId": self.recipient})
         self.assertEqual(restored["text"], "hello folder zip")
 
+    def test_service_rejects_folder_encrypt(self):
+        source = self.root / "Project"
+        source.mkdir()
+        (source / "notes.txt").write_bytes(b"notes")
+        sealed = self.root / "project.mla"
+        with self.assertRaises(VaultError) as raised:
+            self.service.run(
+                "encrypt",
+                {"mode": "folder", "recipientIds": [self.recipient]},
+                {"source": source, "out": sealed},
+            )
+        self.assertIn("file or text", str(raised.exception).lower())
+        self.assertFalse(sealed.exists())
+
     def test_failed_folder_encrypt_leaves_no_zip_beside_destination(self):
         source = self.root / "Project"
         source.mkdir()
@@ -208,11 +228,7 @@ class FolderZipRoundTrip(unittest.TestCase):
             side_effect=archive.ArchiveError("The archive engine could not complete the operation."),
         ):
             with self.assertRaises(archive.ArchiveError):
-                self.service.run(
-                    "encrypt",
-                    {"mode": "folder", "recipientIds": [self.recipient]},
-                    {"source": source, "out": sealed},
-                )
+                _seal_folder(self.service, source, sealed, self.recipient)
         self.assertFalse(sealed.exists())
         self.assertEqual(list(dest_dir.glob("*.zip")), [])
         self.assertEqual(list(dest_dir.glob(".stillseal-*")), [])
@@ -234,8 +250,7 @@ class FolderZipRoundTrip(unittest.TestCase):
         (leaf / "note.txt").write_bytes(b"nested-ok")
         (source / "mid" / "empty").mkdir()
         sealed = self.root / "nested.mla"
-        self.service.run("encrypt", {"mode": "folder", "recipientIds": [self.recipient]},
-                         {"source": source, "out": sealed})
+        _seal_folder(self.service, source, sealed, self.recipient)
         destination = self.root / "nested-out"
         destination.mkdir()
         result = self.service.run("decrypt", {"mode": "file", "privateKeyId": self.recipient},

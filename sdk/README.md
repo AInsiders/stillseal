@@ -1,10 +1,10 @@
-# StillSeal SDK 0.2.6
+# StillSeal SDK 0.2.7
 
 Python API and CLI for StillSeal archives. It uses the same `stillseal-engine` binary and the same payload format as the StillSeal app. Archives created here decrypt in the app, and archives created in the app decrypt here.
 
 The SDK does **not** open a vault, show UI, or store identities. Keep private keys in files you control.
 
-Windows, Linux, and Android **apps** are unchanged. This package is an extra developer surface.
+This package is an extra developer surface. It does not replace the Windows, Linux, or Android apps.
 
 ## Install
 
@@ -41,9 +41,7 @@ encrypt_file("secret.pdf", "secret.mla", recipients=[alice.public], signer=alice
 result = decrypt("secret.mla", Path("restored"), alice.private, trusted=[alice.public])
 ```
 
-Folder encrypt zips first, then encrypts (`stillseal.json` pack `zip`, payload `stillseal.folder.zip`). Save the archive outside the source folder.
-
-Public-key QR parts use the `Stillseal-Public/1/...` strings from the app (`qr_parts` / `qr_read`).
+Public-key QR parts use the `Stillseal-Public/1/...` strings from the app (`qr_parts` / `qr_read`). Folder encryption is not available; encrypt text or a file.
 
 ## License
 

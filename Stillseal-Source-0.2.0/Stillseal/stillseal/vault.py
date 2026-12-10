@@ -27,7 +27,7 @@ SETTINGS = "settings"
 ACCENTS = ("blue", "green", "red", "purple", "pink", "orange", "yellow")
 DEFAULT_ACCENT = "blue"
 WIPE_PHRASE = "WIPE ME"
-VERSION = "0.2.6"
+VERSION = "0.2.7"
 
 
 class VaultError(ValueError):
@@ -348,9 +348,27 @@ class Vault:
             self.require()
             old = self._row("identities", ident)
             if not old["active"]:
-                raise VaultError("This key is already retired.")
+                raise VaultError("This key is already revoked.")
             public, private = archive.make_keys()
             return self._insert("identities", old["name"], public, private, retire=ident)
+
+    def revoke(self, ident):
+        with self._mutex:
+            self.require()
+            old = self._row("identities", ident)
+            if not old["active"]:
+                raise VaultError("This key is already revoked.")
+            data = deepcopy(self._data)
+            data["identities"][ident]["active"] = False
+            self._commit(data)
+
+    def remove_identity(self, ident):
+        with self._mutex:
+            self.require()
+            self._row("identities", ident)
+            data = deepcopy(self._data)
+            del data["identities"][ident]
+            self._commit(data)
 
     def contact(self, ident, name=None):
         with self._mutex:

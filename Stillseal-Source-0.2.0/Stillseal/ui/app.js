@@ -57,6 +57,8 @@
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 10.5V17m0-10v.2"/>',
     qr: '<path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zM14 14h2v3h5v4h-4m-3-2v2m6-7h1"/>',
     rotate: '<path d="M3 5v5h5M4 10a8 8 0 1 1 1 7"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="m7 7 10 10"/>',
+    trash: '<path d="M4 7h16m-1 0-.8 12.1A2 2 0 0 1 16.2 21H7.8a2 2 0 0 1-2-1.9L5 7m5 0V4h4v3M10 11v6m4-6v6"/>',
     person:
       '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
     drive:
@@ -280,32 +282,24 @@
   }
   function picker(d) {
     const kind = page === 'decrypt' ? 'archive' : d.mode;
-    const folder = kind === 'folder';
-    const title = d.input?.name || (kind === 'archive' ? 'Choose an archive' : 'Choose a ' + kind);
+    const title = d.input?.name || (kind === 'archive' ? 'Choose an archive' : 'Choose a file');
     let hint;
-    if (folder) {
-      if (d.input) {
-        hint = 'All files and subfolders are included. Choose again to replace this folder.';
-      } else if (onAndroid()) {
-        hint = 'Open the folder you want to encrypt and tap “Use this folder”. All files and subfolders are included.';
-      } else {
-        hint = 'You can also drop the folder here. All files and subfolders are included.';
-      }
-    } else if (d.input) {
+    if (d.input) {
       hint = [sizeLabel(d.input.size), 'Choose again to replace'].filter(Boolean).join(' · ');
     } else {
       hint = onAndroid() ? 'Open the Android file picker' : 'or drop ' + (kind === 'archive' ? 'an .mla archive' : 'a file') + ' here';
     }
     return (
       '<button type="button" id="pick-input" class="drop-zone">' +
-      icon(folder || d.input ? kind : 'upload', 27) +
+      icon(d.input ? kind : 'upload', 27) +
       '<b>' + esc(title) + '</b><small>' + esc(hint) + '</small></button>'
     );
   }
   function workspace() {
     const d = draft[page],
       enc = page === 'encrypt',
-      opts = enc ? ['text', 'file', 'folder'] : ['text', 'file'];
+      opts = ['text', 'file'];
+    if (d.mode === 'folder') d.mode = 'file';
     const text = d.mode === 'text',
       label = enc ? 'Plaintext' : 'Encrypted text';
     const selected = d.recipients.map(keyById).filter(Boolean);
@@ -454,7 +448,7 @@
     );
   }
   function keyRow(k, contact = false) {
-    const tag = !contact && k.active === false ? 'Retired · ' : '';
+    const tag = !contact && k.active === false ? 'Revoked · ' : '';
     return (
       '<button class="key-row" type="button" data-detail="' +
       esc(k.id) +
@@ -800,7 +794,7 @@
       title: 'About StillSeal',
       description:
         'StillSeal works offline. Archives use ANSSI’s Multi Layer Archive format, version 2.',
-      body: '<dl class="definition"><dt>Content encryption</dt><dd>AES-256-GCM</dd><dt>Post-quantum exchange</dt><dd>ML-KEM-1024</dd><dt>Classical exchange</dt><dd>X25519</dd><dt>Hybrid derivation</dt><dd>HKDF-SHA-512</dd><dt>Optional signature</dt><dd>ML-DSA-87 + Ed25519</dd></dl><p class="help-text">Recipient count and archive size may be visible. Entry names, file data, and folder structure are encrypted.</p><p class="help-text audit-note">The vault locks after ' +
+      body: '<dl class="definition"><dt>Content encryption</dt><dd>AES-256-GCM</dd><dt>Post-quantum exchange</dt><dd>ML-KEM-1024</dd><dt>Classical exchange</dt><dd>X25519</dd><dt>Hybrid derivation</dt><dd>HKDF-SHA-512</dd><dt>Optional signature</dt><dd>ML-DSA-87 + Ed25519</dd></dl><p class="help-text">Recipient count and archive size may be visible. Entry names and file data are encrypted.</p><p class="help-text audit-note">The vault locks after ' +
         esc(vault.idleMinutes || 5) +
         ' minutes of inactivity.</p>' +
         (onAndroid()
@@ -932,7 +926,7 @@
   function privateChoice(id) {
     if (id === null) return 'Match automatically';
     const choice = vault.identities.find(row => row.id === id);
-    return choice ? choice.name + (choice.active === false ? ' (retired)' : '') : 'Selected key unavailable';
+    return choice ? choice.name + (choice.active === false ? ' (revoked)' : '') : 'Selected key unavailable';
   }
   function pickPrivateKey() {
     gate(() => {
@@ -946,7 +940,7 @@
           '><span class="avatar">' + (key.id ? esc(initials(key.name)) : icon('key', 16)) +
           '</span><span class="row-label"><strong>' + esc(key.name) +
           '</strong><small>' + (key.id
-            ? (key.active === false ? 'Retired · ' : '') + esc(key.id.slice(0, 24)) + '…'
+            ? (key.active === false ? 'Revoked · ' : '') + esc(key.id.slice(0, 24)) + '…'
             : 'Try the private keys in your vault.') + '</small></span></label>',
         ).join('') + '</div>',
         confirm: 'Apply selection',
@@ -1136,7 +1130,7 @@
       title: k.name,
       description: own
         ? k.active === false
-          ? 'Retired identity. Its private key can still open older archives.'
+          ? 'Revoked identity. Its private key can still open older archives until you delete it.'
           : 'Local encryption and signing identity.'
         : 'Contact public key. Confirm this fingerprint through a separate trusted channel.',
       body:
@@ -1149,10 +1143,12 @@
         (own
           ? btn('backup-key', 'Back up this key', 'archive') +
             (k.active !== false
-              ? btn('rotate-key', 'Rotate key', 'rotate')
-              : '')
+              ? btn('rotate-key', 'Rotate key', 'rotate') +
+                btn('revoke-key', 'Revoke key', 'ban')
+              : '') +
+            btn('delete-identity', 'Delete key', 'trash', 'danger')
           : btn('rename-contact', 'Rename contact', 'sign') +
-            btn('remove-contact', 'Remove contact', null, 'danger')) +
+            btn('remove-contact', 'Delete contact', 'trash', 'danger')) +
         '</div>',
     });
   }
@@ -1239,30 +1235,76 @@
   function confirmKey(op) {
     const k = keyById(detailId);
     if (!k) return;
-    const rotate = op === 'rotateKey';
-    modal({
-      title: rotate ? 'Rotate this identity?' : 'Remove this contact?',
-      description: rotate
-        ? 'Generate fresh encryption and signing keys for ' +
+    const copy = {
+      rotateKey: {
+        title: 'Rotate this identity?',
+        description:
+          'Generate fresh encryption and signing keys for ' +
           k.name +
-          '. The retired keys stay in your vault for older archives. Share the new public key with your contacts.'
-        : 'Remove ' + k.name + ' from your local address book.',
-      confirm: rotate ? 'Rotate key' : 'Remove contact',
+          '. The revoked keys stay in your vault for older archives. Share the new public key with your contacts.',
+        confirm: 'Rotate key',
+        toast: 'Identity rotated. Share the new public key.',
+      },
+      revokeKey: {
+        title: 'Revoke this identity?',
+        description:
+          'Stop using ' +
+          k.name +
+          ' for new encryption and signing. The private key stays in this vault so you can still open older archives until you delete it.',
+        confirm: 'Revoke key',
+        toast: 'Identity revoked.',
+      },
+      deleteIdentity: {
+        title: 'Delete this identity?',
+        description:
+          'Remove ' +
+          k.name +
+          ' and its private key from this vault. You will not be able to open archives for this key here unless you import it again.',
+        confirm: 'Delete key',
+        toast: 'Identity deleted.',
+      },
+      removeContact: {
+        title: 'Delete this contact?',
+        description: 'Remove ' + k.name + ' from your local address book.',
+        confirm: 'Delete contact',
+        toast: 'Contact deleted.',
+      },
+    };
+    const spec = copy[op];
+    if (!spec) return;
+    modal({
+      title: spec.title,
+      description: spec.description,
+      confirm: spec.confirm,
       submit: async () => {
         await bridge(op, { id: k.id });
         await update();
-        draft.encrypt.recipients = draft.encrypt.recipients.filter(
-          (id) => id !== k.id,
+        const allowed = new Set([
+          ...activeKeys().map((row) => row.id),
+          ...vault.contacts.map((row) => row.id),
+        ]);
+        draft.encrypt.recipients = draft.encrypt.recipients.filter((id) =>
+          allowed.has(id),
         );
+        if (
+          draft.encrypt.signer &&
+          !activeKeys().some((row) => row.id === draft.encrypt.signer)
+        ) {
+          draft.encrypt.signed = false;
+          draft.encrypt.signer = '';
+        }
         closeModal();
         render();
-        toast(
-          rotate
-            ? 'Identity rotated. Share the new public key.'
-            : 'Contact removed.',
-        );
+        toast(spec.toast);
       },
     });
+    if (op === 'deleteIdentity' || op === 'removeContact') {
+      const submit = $('dialog-submit');
+      if (submit) {
+        submit.classList.remove('primary');
+        submit.classList.add('danger');
+      }
+    }
   }
   async function pickSource() {
     const op = page, d = draft[op], mode = d.mode;
@@ -1323,11 +1365,7 @@
     d.result = null;
     job = {
       percent: null,
-      message: enc
-        ? d.mode === 'folder'
-          ? 'Zipping folder…'
-          : 'Encrypting…'
-        : 'Decrypting…',
+      message: enc ? 'Encrypting…' : 'Decrypting…',
     };
     render();
     $('outcome')?.scrollIntoView({ block: 'nearest' });
@@ -1558,6 +1596,12 @@
       case 'rotate-key':
         confirmKey('rotateKey');
         break;
+      case 'revoke-key':
+        confirmKey('revokeKey');
+        break;
+      case 'delete-identity':
+        confirmKey('deleteIdentity');
+        break;
       case 'remove-contact':
         confirmKey('removeContact');
         break;
@@ -1737,12 +1781,11 @@
     if (page !== 'encrypt' && page !== 'decrypt')
       page = isArchive ? 'decrypt' : 'encrypt';
     const d = draft[page];
-    if (page === 'decrypt' && source.kind === 'folder') {
-      d.error = 'Choose a single MLA archive to decrypt.';
-      render();
+    if (source.kind === 'folder') {
+      toast('Choose a file or text. Folder encryption is not available.');
       return;
     }
-    d.mode = page === 'encrypt' && source.kind === 'folder' ? 'folder' : 'file';
+    d.mode = 'file';
     d.input = source;
     d.result = null;
     d.error = '';

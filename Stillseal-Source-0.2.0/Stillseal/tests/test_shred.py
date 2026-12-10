@@ -8,6 +8,7 @@ import unittest
 
 from stillseal import archive, shred
 from stillseal.service import Service
+from stillseal.vault import VaultError
 
 PASSWORD = "fixture-only spruce opal 297"
 
@@ -219,18 +220,20 @@ class ShredEncrypt(unittest.TestCase):
         self.assertIn("partially overwritten", result["shredWarning"])
         self.assertTrue(self.out.stat().st_size > 0)
 
-    def test_folder_mode_ignores_shred_flag(self):
+    def test_folder_mode_is_rejected(self):
         folder = self.root / "tree"
         folder.mkdir()
         (folder / "note.txt").write_text("keep")
         sealed = self.root / "folder.mla"
-        result = self.call(
-            "encrypt",
-            {"mode": "folder", "recipientIds": [self.first], "shredOriginal": True},
-            {"source": folder, "out": sealed},
-        )
+        with self.assertRaises(VaultError) as raised:
+            self.call(
+                "encrypt",
+                {"mode": "folder", "recipientIds": [self.first], "shredOriginal": True},
+                {"source": folder, "out": sealed},
+            )
+        self.assertIn("file or text", str(raised.exception).lower())
         self.assertTrue((folder / "note.txt").exists())
-        self.assertFalse(result.get("shredded"))
+        self.assertFalse(sealed.exists())
 
 
 if __name__ == "__main__":

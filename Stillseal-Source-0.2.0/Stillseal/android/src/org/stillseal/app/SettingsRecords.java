@@ -15,14 +15,16 @@ final class SettingsRecords {
   static final String WIPE_PHRASE = "WIPE ME";
   static final Set<String> ACCENTS = Set.of(
       "blue", "green", "red", "purple", "pink", "orange", "yellow");
-  private static final Set<String> OPS = Set.of("setAccent", "wipeVault");
+  private static final Set<String> OPS = Set.of("setAccent", "wipeVault", "revokeKey", "deleteIdentity");
   private static JSONObject pending;
 
   private SettingsRecords() {}
 
   static boolean handles(String op) { return OPS.contains(op); }
 
-  static boolean writes(String op) { return "setAccent".equals(op); }
+  static boolean writes(String op) {
+    return "setAccent".equals(op) || IdentityRecords.handles(op);
+  }
 
   private static IOException bad() {
     return new IOException("Invalid vault settings.");
@@ -116,6 +118,7 @@ final class SettingsRecords {
   }
 
   static Object operate(JSONObject state, String op, JSONObject data) throws Exception {
+    if (IdentityRecords.handles(op)) return IdentityRecords.operate(state, op, data);
     if (!"setAccent".equals(op)) throw bad();
     Object accent = data != null ? data.opt(ACCENT) : null;
     if (!(accent instanceof String) || !ACCENTS.contains(accent))

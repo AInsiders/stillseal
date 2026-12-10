@@ -16,11 +16,11 @@ if str(SOURCE) not in sys.path:
     sys.path.insert(0, str(SOURCE))
 
 from stillseal import archive  # noqa: E402
+import stillseal_sdk  # noqa: E402
 from stillseal_sdk import (  # noqa: E402
     SdkError,
     decrypt,
     encrypt_file,
-    encrypt_folder,
     encrypt_text,
     generate_identity,
     qr_parts,
@@ -80,7 +80,7 @@ class SdkArchives(unittest.TestCase):
         result = decrypt(sealed, dest, self.alice.private, trusted=[self.alice.public], workdir=self.root)
         self.assertEqual(Path(result["path"]).read_bytes(), b"created by archive.encrypt")
 
-    def test_text_armor_and_folder_zip(self):
+    def test_text_armor_and_legacy_folder_decrypt(self):
         armored = encrypt_text(
             "hello StillSeal", [self.alice.public], signer=self.alice.private, workdir=self.root,
         )
@@ -94,7 +94,7 @@ class SdkArchives(unittest.TestCase):
         (nested / "empty").mkdir()
         (nested / "note.txt").write_bytes(b"nested")
         sealed = self.root / "tree.mla"
-        encrypt_folder(folder, sealed, [self.alice.public], workdir=self.root)
+        archive.encrypt("folder", folder, sealed, [self.alice.public], None, workdir=self.root)
         dest = self.root / "unzipped"
         dest.mkdir()
         result = decrypt(sealed, dest, self.alice.private, [self.alice.public], workdir=self.root)
@@ -102,6 +102,7 @@ class SdkArchives(unittest.TestCase):
         self.assertTrue((restored / "Docs" / "empty").is_dir())
         self.assertEqual((restored / "Docs" / "note.txt").read_bytes(), b"nested")
         self.assertFalse((restored / "stillseal.folder.zip").exists())
+        self.assertFalse(hasattr(stillseal_sdk, "encrypt_folder"))
 
     def test_qr_protocol_string(self):
         parts = qr_parts(self.alice.public)
@@ -145,7 +146,7 @@ class SdkArchives(unittest.TestCase):
             env=env, cwd=str(self.root), text=True, stderr=subprocess.STDOUT,
         )
         collapsed = " ".join(out.split())
-        self.assertIn("stillseal-sdk 0.2.6", collapsed)
+        self.assertIn("stillseal-sdk 0.2.7", collapsed)
         self.assertIn("Copyright (c) 2026 A.Insiders Network. All rights reserved.", collapsed)
 
     def test_import_does_not_load_vault_or_gui(self):

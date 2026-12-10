@@ -91,6 +91,10 @@ class Service:
                 return v.add("contacts", data.get("name"), qr_read(data.get("parts")))
             case "rotateKey":
                 return v.rotate(ident)
+            case "revokeKey":
+                v.revoke(ident)
+            case "deleteIdentity":
+                v.remove_identity(ident)
             case "renameContact":
                 v.contact(ident, data.get("name", ""))
             case "removeContact":
@@ -139,6 +143,10 @@ class Service:
         keys = [self.vault.public(i, active=True) for i in dict.fromkeys(ids)]
         signer = self.vault.signing(data["signerId"]) if data.get("signerId") else None
         kind = data.get("mode")
+        if kind == "folder":
+            raise VaultError("Folder encryption is not available. Encrypt a file or text.")
+        if kind not in ("text", "file"):
+            raise VaultError("Choose text or a file.")
         want_shred = data.get("shredOriginal") is True and kind == "file" and shred.supported_platform()
         identity = None
         capture_reason = None

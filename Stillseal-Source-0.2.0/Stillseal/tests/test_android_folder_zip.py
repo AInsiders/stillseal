@@ -125,18 +125,23 @@ class AndroidFolderZipHost(unittest.TestCase):
     def test_app_js_progress_and_folder_status(self):
         text = (HERE.parent / "ui" / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="job-progress"', text)
-        self.assertIn("Zipping folder…", text)
+        self.assertIn("Encrypting…", text)
         self.assertIn("Decrypting…", text)
         self.assertIn("job.percent = null", text)
-        self.assertIn("Use this folder", text)
-        self.assertIn("All files and subfolders are included", text)
+        self.assertIn("opts = ['text', 'file']", text)
+        self.assertNotIn("Use this folder", text)
+        self.assertNotIn("All files and subfolders are included", text)
         desktop = (HERE.parent / "stillseal" / "desktop.py").read_text(encoding="utf-8")
-        self.assertIn("Choose the folder itself to encrypt", desktop)
+        self.assertIn("Folder encryption is not available", desktop)
+        self.assertNotIn("Choose the folder itself to encrypt", desktop)
         patches = (HERE.parent / "android" / "apply_patches.py").read_text(encoding="utf-8")
-        self.assertIn("choose the folder itself", patches)
         self.assertIn("FolderZip;->jsonRecord", patches)
         self.assertIn("FolderZip;->parseManifest", patches)
         self.assertIn("FolderZip;->shouldUnpack", patches)
+        folder_zip = (HERE.parent / "android" / "src" / "org" / "stillseal" / "app" / "FolderZip.java").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Folder encryption is not available", folder_zip)
 
 
 if __name__ == "__main__":
