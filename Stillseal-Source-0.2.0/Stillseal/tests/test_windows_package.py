@@ -6,7 +6,8 @@ import tempfile
 import unittest
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "tools" / "windows"))
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT / "tools" / "windows"))
 from package import IGNORE, replace_tree  # noqa: E402
 
 
@@ -46,3 +47,11 @@ class WindowsPackageIgnore(unittest.TestCase):
             copied = {path.name for path in dest.rglob("*") if path.is_file()}
             self.assertEqual(copied, {"app.js"})
             self.assertEqual((dest / "app.js").read_text(encoding="utf-8"), "current")
+
+    def test_nsis_installers_are_version_1_0(self):
+        for name in ("setup.nsi", "setup-portable.nsi"):
+            script = (ROOT / "tools" / "windows" / name).read_text(encoding="utf-8")
+            with self.subTest(name=name):
+                self.assertIn('DisplayVersion" "1.0"', script)
+                self.assertIn('VIProductVersion "1.0.0.0"', script)
+                self.assertIn('VIAddVersionKey "ProductVersion" "1.0"', script)

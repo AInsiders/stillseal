@@ -17,6 +17,13 @@ InstallDir "$LOCALAPPDATA\StillSeal"
 RequestExecutionLevel user
 SetCompressor zlib
 ManifestDPIAware true
+VIProductVersion "1.0.0.0"
+VIAddVersionKey "ProductName" "StillSeal"
+VIAddVersionKey "CompanyName" "A.Insiders Network"
+VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 A.Insiders Network. All rights reserved."
+VIAddVersionKey "FileDescription" "StillSeal Setup"
+VIAddVersionKey "FileVersion" "1.0.0.0"
+VIAddVersionKey "ProductVersion" "1.0"
 
 !define MUI_ICON "${APPICON}"
 !define MUI_UNICON "${APPICON}"
