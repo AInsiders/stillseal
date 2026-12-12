@@ -55,7 +55,7 @@ def report(releases):
 def main():
     payload = json.dumps({"content": report(get_releases()), "allowed_mentions": {"parse": []}}).encode()
     request = urllib.request.Request(os.environ["DISCORD_WEBHOOK_URL"], data=payload,
-                                     headers={"Content-Type": "application/json"}, method="POST")
+                                     headers={"Content-Type": "application/json", "User-Agent": "DiscordBot (https://github.com/AInsiders/stillseal, 1.0)"}, method="POST")
     with urllib.request.urlopen(request, timeout=30) as response:
         if response.status not in (200, 204):
             raise RuntimeError(f"Discord returned HTTP {response.status}")
