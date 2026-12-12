@@ -15,6 +15,9 @@ import update_discord_counters as counters
 
 class CounterTests(unittest.TestCase):
     def setUp(self):
+        self.identity_patch = patch.object(counters, "verify_bot_identity")
+        self.identity_patch.start()
+        self.addCleanup(self.identity_patch.stop)
         self.env = {
             "DISCORD_COUNTER_BOT_TOKEN": "test-token",
             "DISCORD_DOWNLOADS_CHANNEL_ID": "111111111111111111",
@@ -76,6 +79,14 @@ class CounterTests(unittest.TestCase):
         self.assertIn("Discord error code 50001", str(raised.exception))
         self.assertNotIn("secret-token", str(raised.exception))
         self.assertNotIn("sensitive detail", str(raised.exception))
+
+    def test_identity_rejects_wrong_bot_without_exposing_secret(self):
+        self.identity_patch.stop()
+        response = io.BytesIO(b'{"id":"123456789012345678","bot":true}')
+        with patch("urllib.request.urlopen", return_value=response):
+            with self.assertRaises(ValueError) as raised:
+                counters.verify_bot_identity("secret-token")
+        self.assertNotIn("secret-token", str(raised.exception))
 
 
 if __name__ == "__main__":
