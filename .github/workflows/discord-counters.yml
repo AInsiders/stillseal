@@ -1,0 +1,30 @@
+name: Update Discord GitHub counters
+
+on:
+  schedule:
+    - cron: '21 * * * *'
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-github-counters
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update voice counters
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DISCORD_COUNTER_BOT_TOKEN: ${{ secrets.DISCORD_COUNTER_BOT_TOKEN }}
+          DISCORD_DOWNLOADS_CHANNEL_ID: ${{ vars.DISCORD_DOWNLOADS_CHANNEL_ID }}
+          DISCORD_STARS_CHANNEL_ID: ${{ vars.DISCORD_STARS_CHANNEL_ID }}
+          DISCORD_RELEASE_CHANNEL_ID: ${{ vars.DISCORD_RELEASE_CHANNEL_ID }}
+        run: python3 .github/scripts/update_discord_counters.py
+
