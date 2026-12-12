@@ -6,4 +6,4 @@ Please report suspected security vulnerabilities privately through [GitHub's pri
 
 Do not include real passwords, private keys, recovery phrases, vaults, access tokens, sensitive plaintext, or personal data. Sanitize logs and use a minimal test case.
 
-For non-security bugs and questions, use the project's public issue tracker or support channels. For the current application security boundaries and verification status, see [Security and verification](../Stillseal-Source-0.2.0/Stillseal/SECURITY.md).
+For non-security bugs and questions, use the project's public issue tracker or support channels. For the current application security boundaries and verification status, see [Security and verification](https://github.com/AInsiders/stillseal/blob/main/Stillseal-Source-0.2.0/Stillseal/SECURITY.md).
