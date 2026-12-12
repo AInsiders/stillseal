@@ -1,8 +1,10 @@
+import io
 import os
 import sys
 import types
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 try:
     import download_report  # noqa: F401
@@ -63,6 +65,17 @@ class CounterTests(unittest.TestCase):
              patch.object(counters, "discord_request", side_effect=discord):
             counters.main()
         self.assertEqual(calls, [None, None, None])
+
+    def test_discord_error_reports_code_without_token_or_response_body(self):
+        error = HTTPError("https://discord.com/api/v10/channels/111111111111111111", 403,
+                          "Forbidden", {"Content-Type": "application/json"},
+                          io.BytesIO(b'{"code": 50001, "message": "sensitive detail"}'))
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaises(RuntimeError) as raised:
+                counters.discord_request("111111111111111111", "secret-token")
+        self.assertIn("Discord error code 50001", str(raised.exception))
+        self.assertNotIn("secret-token", str(raised.exception))
+        self.assertNotIn("sensitive detail", str(raised.exception))
 
 
 if __name__ == "__main__":
