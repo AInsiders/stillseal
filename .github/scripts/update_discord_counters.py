@@ -1,4 +1,4 @@
-"""Update three Discord voice-channel names from public GitHub release data."""
+"""Update Discord voice-channel names from public GitHub release data."""
 import json
 import os
 import re
@@ -33,6 +33,27 @@ def total_downloads(releases):
         for asset in release.get("assets", [])
         if not asset["name"].lower().endswith((".sha256", ".sha256sum", ".sig", ".asc"))
     )
+
+
+def platform_downloads(releases):
+    counts = {"Android": 0, "Windows": 0, "Linux": 0}
+    for release in releases:
+        if release.get("draft"):
+            continue
+        for asset in release.get("assets", []):
+            name = asset["name"].lower()
+            if name.endswith((".sha256", ".sha256sum", ".sig", ".asc")) or "sdk" in name:
+                continue
+            if name.endswith(".apk"):
+                platform = "Android"
+            elif name.endswith(".exe"):
+                platform = "Windows"
+            elif "linux" in name or name == "stillseal-setup":
+                platform = "Linux"
+            else:
+                continue
+            counts[platform] += asset["download_count"]
+    return counts
 
 
 def verify_bot_identity(token):
@@ -84,18 +105,24 @@ def discord_request(channel_id, token, name=None):
 def main():
     token = os.environ["DISCORD_COUNTER_BOT_TOKEN"]
     channel_ids = [os.environ[key] for key in (
-        "DISCORD_DOWNLOADS_CHANNEL_ID", "DISCORD_STARS_CHANNEL_ID", "DISCORD_RELEASE_CHANNEL_ID"
+        "DISCORD_DOWNLOADS_CHANNEL_ID", "DISCORD_STARS_CHANNEL_ID", "DISCORD_RELEASE_CHANNEL_ID",
+        "DISCORD_ANDROID_CHANNEL_ID", "DISCORD_WINDOWS_CHANNEL_ID", "DISCORD_LINUX_CHANNEL_ID",
     )]
-    if not token or len(set(channel_ids)) != 3 or any(not re.fullmatch(r"\d{17,20}", x) for x in channel_ids):
-        raise ValueError("Configure a bot token and three distinct Discord channel IDs")
+    if not token or len(set(channel_ids)) != 6 or any(not re.fullmatch(r"\d{17,20}", x) for x in channel_ids):
+        raise ValueError("Configure a bot token and six distinct Discord channel IDs")
 
     verify_bot_identity(token)
     repo, latest = github_json(""), github_json("/releases/latest")
-    downloads = total_downloads(get_releases())
+    releases = get_releases()
+    downloads = total_downloads(releases)
+    platforms = platform_downloads(releases)
     tag = re.sub(r"[\r\n\t]", " ", latest["tag_name"])[:60]
     desired = [f"📦 ┃ ᴅᴏᴡɴʟᴏᴀᴅꜱ: {downloads:,}",
                f"⭐ ┃ ꜱᴛᴀʀꜱ: {repo['stargazers_count']:,}",
-               f"🚀 ┃ ʟᴀᴛᴇꜱᴛ: {tag}"]
+               f"🚀 ┃ ʟᴀᴛᴇꜱᴛ: {tag}",
+               f"🤖 ┃ ᴀɴᴅʀᴏɪᴅ: {platforms['Android']:,}",
+               f"🪟 ┃ ᴡɪɴᴅᴏᴡꜱ: {platforms['Windows']:,}",
+               f"🐧 ┃ ʟɪɴᴜx: {platforms['Linux']:,}"]
 
     # Validate all targets before changing any. Channel type 2 is a voice channel.
     channels = [discord_request(channel_id, token) for channel_id in channel_ids]
