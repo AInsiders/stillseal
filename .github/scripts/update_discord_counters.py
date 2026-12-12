@@ -12,6 +12,7 @@ from download_report import get_releases
 GITHUB_API = "https://api.github.com/repos/AInsiders/stillseal"
 DISCORD_API = "https://discord.com/api/v10"
 GUILD_ID = "1581052190515138691"
+BOT_ID = "1581190653117993094"
 
 
 def github_json(path):
@@ -32,6 +33,20 @@ def total_downloads(releases):
         for asset in release.get("assets", [])
         if not asset["name"].lower().endswith((".sha256", ".sha256sum", ".sig", ".asc"))
     )
+
+
+def verify_bot_identity(token):
+    request = urllib.request.Request(DISCORD_API + "/users/@me", headers={
+        "Authorization": "Bot " + token,
+        "User-Agent": "DiscordBot (https://github.com/AInsiders/stillseal, 1.0)",
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            user = json.load(response)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"Discord bot identity check failed with HTTP {error.code}") from None
+    if str(user.get("id")) != BOT_ID or user.get("bot") is not True:
+        raise ValueError("DISCORD_COUNTER_BOT_TOKEN does not belong to the configured StillSeal GitHub Counters bot")
 
 
 def discord_request(channel_id, token, name=None):
@@ -74,6 +89,7 @@ def main():
     if not token or len(set(channel_ids)) != 3 or any(not re.fullmatch(r"\d{17,20}", x) for x in channel_ids):
         raise ValueError("Configure a bot token and three distinct Discord channel IDs")
 
+    verify_bot_identity(token)
     repo, latest = github_json(""), github_json("/releases/latest")
     downloads = total_downloads(get_releases())
     tag = re.sub(r"[\r\n\t]", " ", latest["tag_name"])[:60]
