@@ -23,9 +23,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DISCORD_COUNTER_BOT_TOKEN: ${{ secrets.DISCORD_COUNTER_BOT_TOKEN }}
-          # These are the three display-only voice channels in the StillSeal server.
+          # These are the display-only voice channels in the StillSeal server.
           DISCORD_DOWNLOADS_CHANNEL_ID: '1581188309885911140'
           DISCORD_STARS_CHANNEL_ID: '1581188348050153503'
           DISCORD_RELEASE_CHANNEL_ID: '1581188390005510204'
+          DISCORD_ANDROID_CHANNEL_ID: '1581194809354223726'
+          DISCORD_WINDOWS_CHANNEL_ID: '1581194842174652516'
+          DISCORD_LINUX_CHANNEL_ID: '1581194886483542086'
         run: python3 .github/scripts/update_discord_counters.py
 
