@@ -13,7 +13,7 @@ import shutil
 import tarfile
 import tempfile
 
-VERSION = "0.2.7"
+VERSION = "1.0"
 PRODUCT = "StillSeal"
 PACKAGE_ROOT = "Stillseal"
 PACKAGE_FORMAT = "stillseal-linux-package/1"

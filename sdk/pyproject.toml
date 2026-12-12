@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stillseal-sdk"
-version = "0.2.7"
+version = "1.0"
 description = "Encrypt and decrypt StillSeal archives from Python or the command line"
 readme = "README.md"
 requires-python = ">=3.11"

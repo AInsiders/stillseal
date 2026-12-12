@@ -11,7 +11,7 @@ Installers are published on the [Releases](https://github.com/AInsiders/stillsea
 - **Linux:** [stillseal_linux](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_linux) graphical installer and [stillseal_linux.tar.xz](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_linux.tar.xz). Needs glibc 2.39 or later and `libseccomp2`. Download both files into the same folder, then run `stillseal_linux`.
 - **SDK:** [stillseal_sdk.zip](https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_sdk.zip) — Python API and CLI for the same archive format. It does not replace the apps. See [`sdk/README.md`](sdk/README.md).
 
-Version 0.2.7 adds **Revoke** and **Delete** for vault identities, and **Delete contact** for the address book. Encrypt is **text or file only**; folder encryption is removed. Existing folder archives still decrypt. Gutmann shred and in-app progress bars remain.
+Version 1.0 moves full-vault **Save a backup file** and **Load a backup file** to Settings. **Save a backup file** keeps a locked copy of your keys, contacts, and settings. This phone or computer does not change. **Load a backup file** removes the vault on this phone or computer, then puts the backup’s keys, contacts, and settings here instead. Loading over an existing vault asks **Load this backup file?** first. First-time setup can load a backup file before a vault exists, then walks you through making a key. Encrypt is **text or file only**. Existing folder archives still decrypt.
 
 ## Source
 

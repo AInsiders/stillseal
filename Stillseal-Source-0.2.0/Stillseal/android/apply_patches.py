@@ -210,6 +210,29 @@ with vault.open("a") as out:
     monitor-exit p0
     throw v0
 .end method
+
+.method private replaceFresh(Ljava/lang/String;Lorg/json/JSONObject;)V
+    .locals 3
+    const/16 v0, 0x20
+    invoke-static {v0}, Lorg/stillseal/app/VaultEnvelope;->random(I)[B
+    move-result-object v0
+    :replace_fresh_begin
+    invoke-static {p1, v0}, Lorg/stillseal/app/VaultEnvelope;->newHeader(Ljava/lang/String;[B)Lorg/json/JSONObject;
+    move-result-object p1
+    invoke-static {p1, p2, v0}, Lorg/stillseal/app/VaultEnvelope;->pack(Lorg/json/JSONObject;Lorg/json/JSONObject;[B)[B
+    move-result-object v1
+    const/4 v2, 0x0
+    invoke-direct {p0, v1, v2}, Lorg/stillseal/app/Vault;->publish([BZ)V
+    invoke-direct {p0, p1, p2, v0, v1}, Lorg/stillseal/app/Vault;->install(Lorg/json/JSONObject;Lorg/json/JSONObject;[B[B)V
+    :replace_fresh_end
+    .catchall {:replace_fresh_begin .. :replace_fresh_end} :replace_fresh_error
+    invoke-static {v0}, Lorg/stillseal/app/VaultEnvelope;->erase([B)V
+    return-void
+    :replace_fresh_error
+    move-exception p0
+    invoke-static {v0}, Lorg/stillseal/app/VaultEnvelope;->erase([B)V
+    throw p0
+.end method
 """)
 replace(vault, """    invoke-virtual {p0}, Lorg/json/JSONObject;->length()I
 
@@ -295,21 +318,150 @@ replace(bridge, """    packed-switch v10, :pswitch_data_0
     iget-object v5, p1, Lorg/stillseal/app/AppBridge$Job;->op:Ljava/lang/String;
     invoke-static {v5}, Lorg/stillseal/app/SettingsRecords;->handles(Ljava/lang/String;)Z
     move-result v6
-    if-eqz v6, :unsupported_recovered
+    if-eqz v6, :public_text_recovered
     iget-object p0, p0, Lorg/stillseal/app/AppBridge;->vault:Lorg/stillseal/app/Vault;
     invoke-virtual {p0, v5, v3}, Lorg/stillseal/app/Vault;->settingsOp(Ljava/lang/String;Lorg/json/JSONObject;)Ljava/lang/Object;
+    move-result-object p0
+    return-object p0
+    :public_text_recovered
+    invoke-static {v5}, Lorg/stillseal/app/PublicKeyText;->handles(Ljava/lang/String;)Z
+    move-result v6
+    if-eqz v6, :unsupported_recovered
+    iget-object p0, p0, Lorg/stillseal/app/AppBridge;->vault:Lorg/stillseal/app/Vault;
+    invoke-static {p0, v5, v3}, Lorg/stillseal/app/PublicKeyText;->operate(Lorg/stillseal/app/Vault;Ljava/lang/String;Lorg/json/JSONObject;)Ljava/lang/Object;
     move-result-object p0
     return-object p0
     :unsupported_recovered
 
     .line 625""")
-bridge.write_text(bridge.read_text().replace('"0.1.3"', '"0.2.7"'))
+bridge.write_text(bridge.read_text().replace('"0.1.3"', '"1.0"'))
+replace(
+    vault,
+    """.method public declared-synchronized restore([BLjava/lang/String;)V
+    .locals 1
+
+    monitor-enter p0
+
+    .line 509
+    :try_start_0
+    iget-object v0, p0, Lorg/stillseal/app/Vault;->file:Ljava/io/File;
+
+    invoke-virtual {v0}, Ljava/io/File;->exists()Z
+
+    move-result v0
+
+    if-nez v0, :cond_0
+
+    .line 510
+    invoke-static {p1, p2}, Lorg/stillseal/app/Vault;->openBackup([BLjava/lang/String;)Lorg/json/JSONObject;
+
+    move-result-object p1
+
+    invoke-direct {p0, p2, p1}, Lorg/stillseal/app/Vault;->fresh(Ljava/lang/String;Lorg/json/JSONObject;)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    .line 511
+    monitor-exit p0
+
+    return-void
+
+    :catchall_0
+    move-exception p1
+
+    goto :goto_0
+
+    .line 509
+    :cond_0
+    :try_start_1
+    const-string p1, "A vault already exists on this device."
+
+    invoke-static {p1}, Lorg/stillseal/app/Vault;->bad(Ljava/lang/String;)Ljava/io/IOException;
+
+    move-result-object p1
+
+    throw p1
+
+    .line 511
+    :goto_0
+    monitor-exit p0
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_0
+
+    throw p1
+.end method""",
+    """.method public declared-synchronized restore([BLjava/lang/String;)V
+    .locals 1
+
+    monitor-enter p0
+
+    :try_start_0
+    invoke-static {p1, p2}, Lorg/stillseal/app/Vault;->openBackup([BLjava/lang/String;)Lorg/json/JSONObject;
+
+    move-result-object p1
+
+    iget-object v0, p0, Lorg/stillseal/app/Vault;->file:Ljava/io/File;
+
+    invoke-virtual {v0}, Ljava/io/File;->exists()Z
+
+    move-result v0
+
+    if-nez v0, :restore_create
+
+    invoke-direct {p0}, Lorg/stillseal/app/Vault;->require()V
+
+    invoke-direct {p0, p2, p1}, Lorg/stillseal/app/Vault;->replaceFresh(Ljava/lang/String;Lorg/json/JSONObject;)V
+
+    goto :restore_done
+
+    :restore_create
+    invoke-direct {p0, p2, p1}, Lorg/stillseal/app/Vault;->fresh(Ljava/lang/String;Lorg/json/JSONObject;)V
+
+    :restore_done
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    monitor-exit p0
+
+    return-void
+
+    :catchall_0
+    move-exception p1
+
+    monitor-exit p0
+
+    throw p1
+.end method""",
+)
 manifest = target / "AndroidManifest.xml"
 replace(manifest, 'package="org.stillseal.app"', f'package="{package_id}"')
+if package_id.endswith(".debug"):
+    replace(manifest, 'android:debuggable="false"', 'android:debuggable="true"')
 replace(manifest, 'android:icon="@mipmap/ic_launcher"',
         'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"')
 replace(manifest, 'android:name=".MainActivity"', 'android:name="org.stillseal.app.MainActivity"')
 replace(manifest, 'android:name=".IsolatedReader"', 'android:name="org.stillseal.app.IsolatedReader"')
+replace(
+    manifest,
+    """            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>""",
+    """            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>""",
+)
 replace(
     manifest,
     '    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>',
@@ -324,7 +476,7 @@ replace(
     '        <service android:exported="false" android:isolatedProcess="true" android:name="org.stillseal.app.IsolatedReader" android:process=":archive_reader" android:stopWithTask="true"/>\n'
     '        <service android:exported="false" android:foregroundServiceType="dataSync" android:name="org.stillseal.app.EncryptKeepAliveService" android:stopWithTask="false"/>',
 )
-replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 7\n  versionName: 0.2.7")
+replace(target / "apktool.yml", "versionCode: 4\n  versionName: 0.1.3", "versionCode: 9\n  versionName: 1.0")
 replace(target / "res/values/strings.xml", ">Stillseal</string>", ">StillSeal</string>")
 ops = target / "smali/org/stillseal/app/ArchiveOps.smali"
 replace(ops, ".method private static read(", ".method static read(")
@@ -1127,9 +1279,62 @@ replace(
 
     invoke-static {p0}, Lorg/stillseal/app/JobKeepAlive;->requestNotificationPermission(Landroid/app/Activity;)V
 
+    invoke-static {p0}, Lorg/stillseal/app/ShareIntake;->capture(Landroid/app/Activity;)V
+
     .line 230
     iget-object p0, p0, Lorg/stillseal/app/MainActivity;->web:Landroid/webkit/WebView;""",
 )
+replace(
+    activity,
+    """.method protected onResume()V
+    .locals 0
+
+    .line 305
+    invoke-super {p0}, Landroid/app/Activity;->onResume()V
+
+    .line 306
+    iget-object p0, p0, Lorg/stillseal/app/MainActivity;->bridge:Lorg/stillseal/app/AppBridge;
+
+    if-eqz p0, :cond_0
+
+    invoke-virtual {p0}, Lorg/stillseal/app/AppBridge;->resumed()V
+
+    :cond_0
+    return-void
+.end method""",
+    """.method protected onResume()V
+    .locals 1
+
+    .line 305
+    invoke-super {p0}, Landroid/app/Activity;->onResume()V
+
+    .line 306
+    iget-object v0, p0, Lorg/stillseal/app/MainActivity;->bridge:Lorg/stillseal/app/AppBridge;
+
+    if-eqz v0, :cond_0
+
+    invoke-virtual {v0}, Lorg/stillseal/app/AppBridge;->resumed()V
+
+    :cond_0
+    invoke-static {p0}, Lorg/stillseal/app/ShareIntake;->onForeground(Landroid/app/Activity;)V
+
+    return-void
+.end method""",
+)
+with activity.open("a", encoding="utf-8") as out:
+    out.write("""
+.method protected onNewIntent(Landroid/content/Intent;)V
+    .locals 0
+
+    invoke-super {p0, p1}, Landroid/app/Activity;->onNewIntent(Landroid/content/Intent;)V
+
+    invoke-virtual {p0, p1}, Landroid/app/Activity;->setIntent(Landroid/content/Intent;)V
+
+    invoke-static {p0}, Lorg/stillseal/app/ShareIntake;->capture(Landroid/app/Activity;)V
+
+    return-void
+.end method
+""")
 with bridge.open("a", encoding="utf-8") as out:
     out.write("""
 .method public setThemeColors(IIII)V
@@ -1139,6 +1344,24 @@ with bridge.open("a", encoding="utf-8") as out:
     iget-object v0, p0, Lorg/stillseal/app/AppBridge;->activity:Lorg/stillseal/app/MainActivity;
     invoke-static {v0, p1, p2, p3, p4}, Lorg/stillseal/app/ThemeChrome;->apply(Landroid/app/Activity;IIII)V
     return-void
+.end method
+
+.method public consumeShare()V
+    .locals 1
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+    iget-object v0, p0, Lorg/stillseal/app/AppBridge;->activity:Lorg/stillseal/app/MainActivity;
+    invoke-static {v0}, Lorg/stillseal/app/ShareIntake;->markReady(Landroid/app/Activity;)V
+    return-void
+.end method
+
+.method public takeShareMark()Z
+    .locals 1
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+    invoke-static {}, Lorg/stillseal/app/ShareIntake;->takeShareMark()Z
+    move-result v0
+    return v0
 .end method
 
 .method final host()Lorg/stillseal/app/MainActivity;
@@ -1197,8 +1420,19 @@ replace(
     iget-object v2, p0, Lorg/stillseal/app/AppBridge;->activity:Lorg/stillseal/app/MainActivity;
     invoke-static {v2, v1}, Lorg/stillseal/app/ThemeChrome;->styleDialog(Landroid/app/Activity;Landroid/app/AlertDialog;)V""",
 )
-for name in ("app.js", "api.js", "index.html", "app.css", "mobile.css"):
+for name in ("app.js", "api.js", "index.html", "app.css", "mobile.css", "qr.js"):
     shutil.copyfile(project / "ui" / name, target / "assets" / name)
+vendor_js = project / "ui" / "vendor" / "jsQR.js"
+if vendor_js.is_file():
+    vendor_dest = target / "assets" / "vendor"
+    vendor_dest.mkdir(exist_ok=True)
+    shutil.copyfile(vendor_js, vendor_dest / "jsQR.js")
+copied_js = (target / "assets" / "app.js").read_text(encoding="utf-8")
+copied_html = (target / "assets" / "index.html").read_text(encoding="utf-8")
+if "open-passwords" in copied_js or "StillsealPasswords" in copied_js or "Manage passwords" in copied_js:
+    raise ValueError("Password manager UI must not ship in Android assets.")
+if "passwords.js" in copied_html or "password-generator.js" in copied_html:
+    raise ValueError("Password manager scripts must not load in Android assets.")
 for leftover in ("passwords.js", "password-generator.js"):
     path = target / "assets" / leftover
     if path.exists():

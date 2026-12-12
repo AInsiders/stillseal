@@ -56,7 +56,7 @@ def main(argv=None) -> int:
     fp = sub.add_parser("fingerprint", help="Print the SHA-256 fingerprint of a public key")
     fp.add_argument("key", type=Path)
 
-    qr = sub.add_parser("qr", help="Print Stillseal-Public QR parts for a public key")
+    qr = sub.add_parser("qr", help="Print public-key QR parts for a public key")
     qr.add_argument("key", type=Path)
 
     enc = sub.add_parser("encrypt", help="Encrypt text or a file")

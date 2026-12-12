@@ -225,6 +225,9 @@ dialog {
     max-height: 84vh;
     max-height: 84dvh;
   }
+  dialog.dialog-wide {
+    max-width: calc(100vw - 24px);
+  }
   .dialog-inner {
     padding: 19px 17px;
   }

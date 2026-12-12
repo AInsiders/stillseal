@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy — StillSeal</title>
+  <meta name="description" content="StillSeal keeps the vault on your device. This policy explains what the apps and this website do not collect.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="assets/logo.png" type="image/png">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css?v=discord">
+  <script>document.documentElement.classList.add("motion")</script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <div class="backdrop" aria-hidden="true">
+    <div class="parallax layer-far">
+      <span class="bloom bloom-a"></span>
+      <span class="bloom bloom-b"></span>
+      <span class="orbit"></span>
+    </div>
+    <div class="parallax layer-mid">
+      <svg class="ribbons" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#f5f7f8" stop-opacity="0"/>
+            <stop offset="0.42" stop-color="#d5dae1" stop-opacity="0.85"/>
+            <stop offset="0.5" stop-color="#ffffff" stop-opacity="1"/>
+            <stop offset="0.62" stop-color="#8e959e" stop-opacity="0.45"/>
+            <stop offset="1" stop-color="#f5f7f8" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="fluoro" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#00e5ff" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#00e5ff" stop-opacity="1"/>
+            <stop offset="1" stop-color="#00e5ff" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path class="trace trace-1" d="M1040 -80 C 1180 70, 1360 -30, 1580 150" fill="none" stroke="url(#chrome)" stroke-width="16" stroke-linecap="round"/>
+        <path class="trace trace-2" d="M-220 780 C -40 690, 90 930, -60 1080" fill="none" stroke="url(#fluoro)" stroke-width="2.4" stroke-linecap="round"/>
+        <path class="trace trace-3" d="M760 1040 C 1040 930, 1280 1120, 1700 960" fill="none" stroke="url(#chrome)" stroke-width="8" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <a class="logo" href="index.html">
+      <img class="logo-mark" src="assets/logo.png" alt="" width="33" height="40">
+      StillSeal
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" aria-label="Primary">
+      <a href="index.html#protect">Quantum hybrid</a>
+      <a href="index.html#features">Features</a>
+      <a href="index.html#how">How it works</a>
+      <a href="index.html#security">Security</a>
+      <a href="index.html#faq">FAQ</a>
+      <span class="nav-rule" aria-hidden="true"></span>
+      <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer">Discord</a>
+      <a class="nav-cta" href="index.html#download">Download</a>
+    </nav>
+  </header>
+
+  <main id="content">
+    <article class="band legal">
+      <div class="wrap">
+        <p class="eyebrow">StillSeal</p>
+        <h1>Privacy policy</h1>
+        <p class="legal-date">December 11, 2026. A.Insiders Network.</p>
+        <p>This policy explains what the StillSeal apps, the StillSeal Python SDK, and this website do with information. The short version: the vault stays on your device, and this site does not ask who you are.</p>
+        <p>The matching rules for using the software are in the <a href="terms.html">terms</a>.</p>
+
+        <h2>Who publishes StillSeal</h2>
+        <p>StillSeal is published by A.Insiders Network. There is no StillSeal account to sign up for, and this policy does not ask you to send a name or an email address. Questions go to the StillSeal Discord, linked at the end of this page.</p>
+
+        <h2>What this policy covers</h2>
+        <ul>
+          <li>The StillSeal apps for Windows, Linux, and Android.</li>
+          <li>The StillSeal Python SDK, including the published <span class="file">stillseal_sdk.zip</span>.</li>
+          <li>This website, including the homepage, this privacy policy, the terms, and the download links.</li>
+        </ul>
+        <p>GitHub hosts the public repository and the installer files. Cloudflare serves this website over HTTPS. Discord hosts the optional community server. Each of those services applies its own policy when you use it. This page says when StillSeal sends you there. It does not replace those policies.</p>
+
+        <h2>The apps are an offline vault</h2>
+        <p>StillSeal does not create an account. It does not send your identities, contacts, vault password, private keys, signing keys, files, or archive contents to A.Insiders Network, to an AI service, or to Discord.</p>
+        <p>The app avoids telemetry and external resources. It does not phone home with a device identifier, a crash report, or a record of what you encrypt.</p>
+        <p>The Android package has no Internet permission. On Linux, the process tree cannot create IPv4, IPv6, or packet sockets.</p>
+
+        <h2>What stays on the device</h2>
+        <h3>Vault password</h3>
+        <p>The vault password unlocks the vault on that device. It is not sent to A.Insiders Network. If you forget it, we cannot look it up, reset it, or open the vault for you.</p>
+        <h3>Identities and keys</h3>
+        <p>An identity’s private key and its separate signing key stay in the vault. Exporting a public key makes a file or a QR code you choose to share. Recipient keys and signing keys are separate. You do not pick the algorithms: every archive uses ML-KEM-1024 with X25519, then HKDF-SHA-512 and streaming AES-256-GCM. Optional signatures use Ed25519 and ML-DSA-87 together.</p>
+        <h3>Contacts</h3>
+        <p>A StillSeal contact is a public key you add from pasted text, a file, or a QR code, plus the fingerprint the app shows. It is not your phone’s address book, and it is not uploaded.</p>
+        <h3>Messages, files, and settings</h3>
+        <p>Encrypted text, encrypted files, and settings stay on the device unless you copy or export them yourself. This version encrypts text or one file. Folder encryption is not part of this version. Archives that were already packed as folders can still be decrypted on the device.</p>
+        <h3>Backups and wipe</h3>
+        <p>Settings can export an encrypted copy of every identity, contact, and setting. That backup is a file you keep. Wiping the local vault removes that vault from the device after you type WIPE ME. A.Insiders Network does not hold a copy, so a wipe can be undone only by restoring a backup you already exported.</p>
+
+        <h2>Camera, biometrics, and the clipboard</h2>
+        <p>The camera is used on the device to scan a contact QR code. The scan is not sent to StillSeal. The scanner shows how many parts it has collected. Comparing the full SHA-256 fingerprint is something you do out of band, on a channel you trust.</p>
+        <p>On Android, biometric unlock is handled by the device. That check is not sent to StillSeal.</p>
+        <p>If you copy text to the clipboard, StillSeal clears its own clipboard entry after 45 seconds when the operating system allows it. Another clipboard manager on the device can still keep a copy. That copy is outside the app.</p>
+        <p>The app locks after five minutes idle. Android also locks in the background or when the screen turns off, except during a running job. Unlocking happens on the device.</p>
+
+        <h2>Optional shred</h2>
+        <p>Shred stays off unless you turn it on. After a successful encrypt, it can overwrite that one original file on the device with the Gutmann 35-pass sequence. On desktop it does this only for a regular file on a local magnetic disk. It skips SSDs, cloud-sync folders, network shares, and copy-on-write volumes. If the check is uncertain, the original is kept. Shred does not upload the file.</p>
+
+        <h2>The Python SDK</h2>
+        <p>The SDK uses the same archive format on the machine where you run it. It does not open a vault, it does not replace the apps, and it does not send keys to StillSeal. Anything the SDK reads or writes stays in the files and process you run.</p>
+
+        <h2>This website</h2>
+        <p>The site is a set of static pages. It has no account, no form, no search box, and no analytics. The fonts and the logo are stored with the site. These pages do not set a StillSeal cookie, and they do not ask you to sign in.</p>
+        <p>The homepage asks your browser to read the public GitHub releases for AInsiders/stillseal so it can show how many times the Windows, Linux, and Android files have been downloaded. That request goes from your browser to GitHub. StillSeal does not receive it, does not add your name to it, and does not store it. Counts can change as GitHub’s public numbers change. The SDK and checksum files are left out of that total. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener noreferrer">GitHub’s privacy statement</a> applies to GitHub’s side of that request.</p>
+        <p>Installers linked from this site are files published on GitHub. Downloading one is a request your browser makes to GitHub. GitHub counts that download. That public count is what the homepage shows.</p>
+        <p>This website is served by Cloudflare on the AIInsiders Network account. Cloudflare provides HTTPS and handles the connection as the host. <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener noreferrer">Cloudflare’s privacy policy</a> applies to that connection. StillSeal does not run a separate account database behind these pages, and it does not receive a copy of your vault from that connection.</p>
+
+        <h2>Discord</h2>
+        <p>The site links to the StillSeal Discord at <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer">discord.gg/6QqkA9xBYG</a>. Opening that link is your choice. Discord then processes your Discord account under <a href="https://discord.com/privacy" rel="noopener noreferrer">Discord’s privacy policy</a>.</p>
+        <p>This website does not embed Discord, and it does not send your vault, your keys, or a record of which pages you read to Discord. The apps do not connect to Discord. Joining the server does not connect your vault.</p>
+
+        <h2>What we do not collect</h2>
+        <p>Through this website and the apps, A.Insiders Network does not collect:</p>
+        <ul>
+          <li>Your name, email address, phone number, or payment details.</li>
+          <li>Your vault password, private keys, or signing keys.</li>
+          <li>The contents of your vault, your messages, or your files.</li>
+          <li>Your phone address book, your location, or a camera recording.</li>
+          <li>An advertising identifier or a StillSeal usage log.</li>
+        </ul>
+        <p>We do not sell personal information, and we do not have a StillSeal account profile to share with anyone.</p>
+
+        <h2>Children</h2>
+        <p>StillSeal is not directed at children. The site and the apps do not ask for an account, a name, or an email address.</p>
+
+        <h2>How long information is kept</h2>
+        <p>A.Insiders Network does not hold your vault, so there is no vault record here to retain or delete. Files, keys, and backups remain on devices and copies you control until you delete them. GitHub keeps download records for files it hosts, and Cloudflare handles the website connection, each under its own policy. StillSeal does not keep a separate copy of those records tied to a user account, because the site has no user accounts.</p>
+
+        <h2>Changes</h2>
+        <p>If this policy changes, the new version will replace this page and show a new date. The date at the top is the date of this version.</p>
+
+        <h2>Contact</h2>
+        <p>Questions about this policy go to the StillSeal Discord: <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer">discord.gg/6QqkA9xBYG</a>.</p>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand-block">
+        <a class="logo" href="index.html">
+          <img class="logo-mark" src="assets/logo.png" alt="" width="33" height="40">
+          StillSeal
+        </a>
+        <p class="footer-tag">Quantum hybrid encryption, made easy, by A.Insiders Network.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <p class="footer-label">Project</p>
+          <a href="https://github.com/AInsiders/stillseal">Repository</a>
+          <a href="https://github.com/AInsiders/stillseal/releases">Releases</a>
+        </div>
+        <div>
+          <p class="footer-label">Policies</p>
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+          <a href="https://github.com/AInsiders/stillseal/blob/main/Stillseal-Source-0.2.0/Stillseal/SECURITY.md">Security notes</a>
+        </div>
+      </nav>
+      <p class="footer-legal">Original code is proprietary. Copyright © 2026 A.Insiders Network. All rights reserved. You may view the public repository. A clone or download is not permission to copy or redistribute it.</p>
+      <div class="footer-discord">
+        <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer" aria-label="StillSeal on Discord">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 2.7218 12.4593 2.7218 4.2786 0 8.5315-.9285 12.4593-2.7218a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script defer src="main.js?v=publish"></script>
+</body>
+</html>

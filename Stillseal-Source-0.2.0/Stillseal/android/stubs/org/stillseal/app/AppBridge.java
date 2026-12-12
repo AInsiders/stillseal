@@ -1,6 +1,7 @@
 package org.stillseal.app;
 
 import android.net.Uri;
+import android.view.DragAndDropPermissions;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONObject;
 
@@ -22,4 +23,5 @@ final class AppBridge {
   void chooseDestination(Job job) {}
   void finishJob(Job job, boolean ok, Object value, JSONObject state) {}
   void emitProgress(Job job, int percent, String message) {}
+  void drop(Uri uri, DragAndDropPermissions permissions) {}
 }

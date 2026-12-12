@@ -27,7 +27,7 @@ SETTINGS = "settings"
 ACCENTS = ("blue", "green", "red", "purple", "pink", "orange", "yellow")
 DEFAULT_ACCENT = "blue"
 WIPE_PHRASE = "WIPE ME"
-VERSION = "0.2.7"
+VERSION = "1.0"
 
 
 class VaultError(ValueError):
@@ -257,13 +257,25 @@ class Vault:
         self._revision = hashlib.sha256(contents).digest()
         self._deadline = time.monotonic() + self._idle
 
-    def _fresh(self, password, data):
+    def _fresh(self, password, data, *, replace=False):
         header, master = _new(password)
         raw = _pack(header, data, master)
         with _file_lock(self.guard):
-            if self.path.exists():
+            if self.path.exists() and not replace:
                 raise VaultError("A vault already exists on this device.")
-            archive.put_new(self.path, raw)
+            if replace and self.path.exists():
+                fd, temp = tempfile.mkstemp(prefix=".vault-", dir=self.directory)
+                try:
+                    with os.fdopen(fd, "wb") as stream:
+                        stream.write(raw)
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    os.replace(temp, self.path)
+                finally:
+                    with suppress(FileNotFoundError):
+                        os.unlink(temp)
+            else:
+                archive.put_new(self.path, raw)
         self._install(raw, header, data, master)
 
     def create(self, password):
@@ -424,7 +436,10 @@ class Vault:
             _, data, master = _state(_read(source), password)
             master[:] = b"\0" * len(master)
             if not merge:
-                self._fresh(password, data)
+                exists = self.path.exists()
+                if exists:
+                    self.require()
+                self._fresh(password, data, replace=exists)
                 return True
             self.require()
             if len(data["identities"]) != 1 or data["contacts"]:

@@ -1,0 +1,7 @@
+{
+  "name": "stillseal-site",
+  "private": true,
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

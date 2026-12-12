@@ -13,7 +13,7 @@ import zipfile
 REPO = Path(__file__).resolve().parents[1]
 SOURCE = REPO / "Stillseal-Source-0.2.0" / "Stillseal"
 SDK = Path(__file__).resolve().parent
-VERSION = "0.2.7"
+VERSION = "1.0"
 FORBIDDEN = {
     "desktop.py",
     "vault.py",

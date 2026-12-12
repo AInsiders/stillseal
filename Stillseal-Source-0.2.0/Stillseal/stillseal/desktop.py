@@ -294,6 +294,11 @@ class Bridge(QObject):
             self.notify.emit("drop", _json(record))
 
     def _pick(self, title, *, directory=False, save=None):
+        if os.name == "nt":
+            from .windows_picker import pick_path
+            chosen = pick_path(int(self.window.winId()), title, directory=directory, save=save)
+            if chosen is not None:
+                return chosen
         if directory:
             return QFileDialog.getExistingDirectory(self.window, title)
         if save is not None:

@@ -592,6 +592,10 @@ input.switch {
   align-items: center;
   gap: 8px;
 }
+.share-choice button {
+  flex: 1 1 140px;
+  justify-content: center;
+}
 .detail-icon,
 .empty-icon,
 .avatar {
@@ -806,6 +810,49 @@ progress:not([value]) {
   line-height: 1.6;
   color: var(--muted);
 }
+.password-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.password-wrap .input {
+  flex: 1;
+  min-width: 0;
+}
+.password-toggle {
+  flex: none;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 620;
+}
+.password-toggle[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--soft-line);
+}
+.how-to {
+  margin: 0 0 14px;
+  padding-left: 1.2em;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.how-to li {
+  margin: 8px 0;
+}
+.tech-details {
+  margin-top: 14px;
+}
+.tech-details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
 .muted {
   color: var(--muted);
 }
@@ -821,6 +868,9 @@ dialog {
   border-radius: 14px;
   width: 100%;
   box-shadow: 0 16px 70px var(--dialog-shadow);
+}
+dialog.dialog-wide {
+  max-width: min(520px, calc(100vw - 28px));
 }
 dialog::backdrop {
   background: var(--scrim);
@@ -910,11 +960,23 @@ dialog::backdrop {
   margin: 0;
   font-weight: 600;
 }
+.qr-frame {
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
 .qr-image {
+  display: block;
   width: 100%;
-  max-height: 45vh;
+  max-height: min(52vh, 440px);
   object-fit: contain;
+  background: #fff;
   image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.qr-progress {
+  margin: 0 0 10px;
 }
 .qr-step {
   display: flex;
@@ -948,6 +1010,7 @@ dialog::backdrop {
 .qr-scan-count {
   font-size: 14px;
   font-weight: 650;
+  overflow-wrap: anywhere;
 }
 #qr-scan-status:empty {
   display: none;
@@ -959,6 +1022,16 @@ dialog::backdrop {
   color: var(--accent);
   cursor: pointer;
   font-size: 13px;
+}
+textarea.key-text {
+  min-height: 180px;
+  max-height: 42vh;
+  font: 12px/1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.key-text-actions {
+  margin-top: 12px;
 }
 .notice {
   position: fixed;
@@ -1207,6 +1280,12 @@ dialog::backdrop {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.backup-panel {
+  margin-top: 22px;
+}
+.backup-panel .btn-row {
+  margin-top: 4px;
 }
 .wipe-panel {
   margin-top: 22px;

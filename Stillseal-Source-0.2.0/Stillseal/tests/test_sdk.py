@@ -106,7 +106,7 @@ class SdkArchives(unittest.TestCase):
 
     def test_qr_protocol_string(self):
         parts = qr_parts(self.alice.public)
-        self.assertTrue(parts[0].startswith("Stillseal-Public/1/"))
+        self.assertTrue(parts[0].startswith("STILLSEAL-PUBLIC/2/"))
         self.assertEqual(qr_read(parts), self.alice.public)
         with self.assertRaises(SdkError):
             qr_read(["not-a-stillseal-qr"])
@@ -146,7 +146,7 @@ class SdkArchives(unittest.TestCase):
             env=env, cwd=str(self.root), text=True, stderr=subprocess.STDOUT,
         )
         collapsed = " ".join(out.split())
-        self.assertIn("stillseal-sdk 0.2.7", collapsed)
+        self.assertIn("stillseal-sdk 1.0", collapsed)
         self.assertIn("Copyright (c) 2026 A.Insiders Network. All rights reserved.", collapsed)
 
     def test_import_does_not_load_vault_or_gui(self):

@@ -90,6 +90,7 @@ val androidJar = sequenceOf("android-36", "android-35")
     ?: File(sdkDir, "platforms/android-36/android.jar")
 
 val adbExe = File(sdkDir, if (windows) "platform-tools/adb.exe" else "platform-tools/adb")
+val apksignerJar = File(buildToolsDir, "lib/apksigner.jar")
 val apksignerFile = File(buildToolsDir, if (windows) "apksigner.bat" else "apksigner")
 val preferredSerial = localOrEnv("stillseal.adb.serial", "STILLSEAL_ADB_SERIAL") ?: "emulator-5554"
 
@@ -108,8 +109,8 @@ android {
         applicationId = "org.stillseal.rebuilt"
         minSdk = 30
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.2.7"
+        versionCode = 9
+        versionName = "1.0"
     }
     signingConfigs {
         named("debug") {
@@ -259,12 +260,16 @@ fun signingFor(variantName: String): StillsealSigning {
     return StillsealSigning(null, "", "", "", null, false, true)
 }
 
-fun signerPrefix(): List<String> =
-    if (windows && apksignerFile.extension.equals("bat", ignoreCase = true)) {
+fun signerPrefix(): List<String> {
+    if (apksignerJar.isFile) {
+        return listOf(javaExe().absolutePath, "-jar", apksignerJar.absolutePath)
+    }
+    return if (windows && apksignerFile.extension.equals("bat", ignoreCase = true)) {
         listOf("cmd.exe", "/c", apksignerFile.absolutePath)
     } else {
         listOf(apksignerFile.absolutePath)
     }
+}
 
 fun writeStillsealApk(dest: File, variantName: String) {
     val unsigned = unsignedApkFor(variantName).get().asFile
@@ -314,11 +319,13 @@ fun writeStillsealApk(dest: File, variantName: String) {
     )
     execOps.exec {
         commandLine(args)
+        environment("JAVA_HOME", System.getProperty("java.home"))
         environment("STILLSEAL_KS_PASS", signing.storePassword)
         environment("STILLSEAL_KEY_PASS", signing.keyPassword)
     }
     execOps.exec {
         commandLine(signerPrefix() + listOf("verify", "--verbose", signedTmp.absolutePath))
+        environment("JAVA_HOME", System.getProperty("java.home"))
     }
     signedTmp.copyTo(dest, overwrite = true)
     signedTmp.delete()
@@ -334,21 +341,41 @@ fun apkFilesFrom(task: Task): List<File> =
         }
     }
 
+fun stillsealApkDestinations(variantName: String): List<File> {
+    val build = layout.buildDirectory.get().asFile
+    val capitalized = variantName.replaceFirstChar { it.uppercase() }
+    return listOf(
+        build.resolve("outputs/apk/$variantName/app-$variantName.apk"),
+        build.resolve("intermediates/apk/$variantName/app-$variantName.apk"),
+        build.resolve("intermediates/apk/$variantName/package$capitalized/app-$variantName.apk"),
+    )
+}
+
+fun overwriteStillsealApks(variantName: String, extra: List<File> = emptyList()) {
+    val dests = LinkedHashMap<String, File>()
+    (stillsealApkDestinations(variantName) + extra).forEach { dest ->
+        dests[dest.canonicalFile.absolutePath] = dest
+    }
+    dests.values.forEach { dest ->
+        dest.parentFile.mkdirs()
+        writeStillsealApk(dest, variantName)
+    }
+}
+
 tasks.matching { it.name == "packageDebug" || it.name == "packageRelease" }.configureEach {
     val variantName = if (name.endsWith("Release")) "release" else "debug"
     dependsOn(if (variantName == "release") rebuildUnsignedRelease else rebuildUnsignedDebug)
     inputs.file(unsignedApkFor(variantName))
     doLast {
-        val apks = apkFilesFrom(this)
-        val dests = apks.ifEmpty {
-            val fallback = layout.buildDirectory.get().asFile.resolve("outputs/apk/$variantName/app-$variantName.apk")
-            listOf(fallback)
-        }
-        dests.forEach { writeStillsealApk(it, variantName) }
-        val published = layout.buildDirectory.get().asFile.resolve("outputs/apk/$variantName/app-$variantName.apk")
-        if (dests.none { it.canonicalFile == published.canonicalFile } && dests.isNotEmpty()) {
-            writeStillsealApk(published, variantName)
-        }
+        overwriteStillsealApks(variantName, apkFilesFrom(this))
+    }
+}
+
+tasks.matching { it.name == "assembleDebug" || it.name == "assembleRelease" }.configureEach {
+    val variantName = if (name.endsWith("Release")) "release" else "debug"
+    dependsOn(if (variantName == "release") rebuildUnsignedRelease else rebuildUnsignedDebug)
+    doLast {
+        overwriteStillsealApks(variantName)
     }
 }
 

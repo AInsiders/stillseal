@@ -82,6 +82,27 @@ class KeyIdentity(unittest.TestCase):
         self.call("removeContact", {"id": contact})
         self.assertEqual(self.service.vault.status()["contacts"], [])
 
+    def test_public_key_text_exports_and_imports(self):
+        ident = self.call("generateKey", {"name": "Mine"})
+        exported = self.call("publicText", {"id": ident})
+        self.assertEqual(exported["text"].encode("ascii"), self.service.vault.public(ident))
+        other = Service(self.root / "other")
+        other.run("createVault", {"password": PASSWORD})
+        self.addCleanup(other.vault.lock)
+        contact = other.run(
+            "importPublicText",
+            {"name": "Friend", "text": "\n" + exported["text"] + " \n"},
+        )
+        self.assertEqual(contact, ident)
+        self.assertEqual(other.run("publicText", {"id": contact})["text"], exported["text"])
+        with self.assertRaises(VaultError) as raised:
+            other.run("importPublicText", {"name": "Again", "text": exported["text"]})
+        self.assertIn("already saved", str(raised.exception))
+        for bad in ("", "not a key", "ü", "x" * 16385, "x" * 20001, None):
+            with self.assertRaises(VaultError) as rejected:
+                other.run("importPublicText", {"name": "Nope", "text": bad})
+            self.assertIn("Paste a StillSeal public key.", str(rejected.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

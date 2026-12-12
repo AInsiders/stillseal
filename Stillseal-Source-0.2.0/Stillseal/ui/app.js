@@ -77,7 +77,7 @@
   const navs = {
     encrypt: 'Encrypt',
     decrypt: 'Decrypt',
-    vault: 'Key Vault',
+    vault: 'Keys',
     contacts: 'Contacts',
     settings: 'Settings',
   };
@@ -125,14 +125,23 @@
     qrPages = [],
     qrPage = 0,
     qrTimer = 0,
+    qrInterval = 280,
     qrPlaying = false,
     qrScanner = null,
     detailId = '',
     contactSearch = '',
     toastTimer,
     lastTouch = 0,
-    modalBusy = false;
+    modalBusy = false,
+    incomingShare = null,
+    routed = false,
+    pendingSetupId = '';
   const bridge = (op, data = {}) => window.stillseal.request(op, data);
+  const needsVault = () => known && !vault.exists;
+  const needsFirstKey = () =>
+    vault.unlocked && !(vault.identities || []).length;
+  const keyId = (value) =>
+    typeof value === 'string' ? value : value && value.id;
   const onAndroid = () =>
     !!(window.StillsealAndroid && typeof window.StillsealAndroid.request === 'function');
   const allKeys = () => [
@@ -201,7 +210,12 @@
     const changed = JSON.stringify(vault) !== JSON.stringify(next);
     vault = next;
     known = true;
-    if (changed || locked) {
+    const from = page;
+    if (!routed) {
+      routed = true;
+      if (needsVault() || needsFirstKey()) page = 'vault';
+    }
+    if (changed || locked || from !== page) {
       render();
     }
   }
@@ -295,7 +309,29 @@
       '<b>' + esc(title) + '</b><small>' + esc(hint) + '</small></button>'
     );
   }
+  function setupPanel() {
+    if (needsVault()) return vaultGate();
+    if (needsFirstKey()) {
+      return (
+        '<section class="panel empty-card"><div class="empty-icon">' +
+        icon('key', 26) +
+        '</div><h2>Make your first key</h2><p>You need a key to encrypt or receive messages.</p><div class="btn-row">' +
+        btn('generate-key', 'Make my key', 'plus', 'primary') +
+        '</div></section>'
+      );
+    }
+    return '';
+  }
   function workspace() {
+    if (!known) {
+      return (
+        '<section class="panel empty-card"><div class="empty-icon">' +
+        icon('vault', 26) +
+        '</div><h2>Opening StillSeal…</h2></section>'
+      );
+    }
+    const setup = setupPanel();
+    if (setup) return setup;
     const d = draft[page],
       enc = page === 'encrypt',
       opts = ['text', 'file'];
@@ -350,9 +386,9 @@
         : picker(d)) +
       '</div>' +
       (enc
-        ? '<div class="form-sec"><div class="section-heading"><h2>Recipients</h2></div><button class="select-button" type="button" id="pick-recipients"><span>' +
+        ? '<div class="form-sec"><div class="section-heading"><h2>Who can open this</h2></div><button class="select-button" type="button" id="pick-recipients"><span>' +
           icon('person', 16) +
-          (selected.length ? 'Edit recipients' : 'Select recipients') +
+          (selected.length ? 'Change who can open this' : 'Choose who can open this') +
           '</span>' +
           icon('down', 15) +
           '</button>' +
@@ -375,11 +411,11 @@
             : '') +
           '<div class="signature"><label for="sign-archive">' +
           icon('sign', 15) +
-          'Sign with my identity</label><input class="switch" type="checkbox" role="switch" id="sign-archive" ' +
+          'Sign with my key</label><input class="switch" type="checkbox" role="switch" id="sign-archive" ' +
           (d.signed ? 'checked' : '') +
           '></div>' +
           (d.signed
-            ? '<div class="field-top"><label for="signer">Signing identity</label></div><select id="signer">' +
+            ? '<div class="field-top"><label for="signer">Signing key</label></div><select id="signer">' +
               signerOpts +
               '</select>'
             : '') +
@@ -389,14 +425,10 @@
               'Shred original after encryption (Gutmann, 35 passes)</label>' +
               '<input class="switch" type="checkbox" role="switch" id="shred-original"' +
               (d.shredOriginal ? ' checked' : '') +
-              '></div><p class="field-hint">' +
-              (onAndroid()
-                ? 'Off by default. After the archive is saved and verified, StillSeal overwrites the original file. On flash storage and SSDs, copies may remain. Cloud, network, and sources without a real file path are skipped.'
-                : 'Off by default. After the archive is saved and verified, StillSeal overwrites the original on local magnetic disks only. SSDs, OneDrive, network shares, and copy-on-write volumes are skipped.') +
-              '</p>'
+              '></div><p class="field-hint">Off by default. This destroys the original file.</p>'
             : '') +
           '</div>'
-        : '<div class="form-sec"><div class="section-heading"><h2>Private key</h2></div>' +
+        : '<div class="form-sec"><div class="section-heading"><h2>Open with</h2></div>' +
           '<button class="select-button" type="button" id="pick-private-key"><span>' +
           icon('key', 16) + esc(privateChoice(d.privateKeyId)) + '</span>' +
           icon('down', 15) + '</button></div>') +
@@ -421,26 +453,20 @@
           ? 'Locked'
           : 'Not set up'
       : 'Loading…';
-  function vaultGate(forContacts = false) {
+  function vaultGate() {
     const exists = vault.exists;
-    const title = exists ? 'Unlock your vault' : 'Set up your vault';
+    const title = exists ? 'Unlock your vault' : 'Set up StillSeal';
     return (
       '<section class="panel empty-card"><div class="empty-icon">' +
       icon('vault', 26) +
       '</div><h2>' +
       title +
-      '</h2><p>' +
-      (!exists
-        ? 'Your vault keeps keys and contacts on this device.'
-        : forContacts
-          ? 'Unlock to view your contacts.'
-          : 'Unlock to use your keys.') +
-      '</p><div class="btn-row">' +
+      '</h2><div class="btn-row">' +
       (exists
         ? btn('unlock-vault', 'Unlock vault', 'decrypt', 'primary')
         : btn('create-vault', 'Create vault', 'plus', 'primary')) +
       (!exists
-        ? btn('import-backup', 'Restore backup', 'upload')
+        ? btn('import-backup', 'Load a backup file', 'upload')
         : vault.hardware?.enrolled
           ? btn('unlock-hardware', 'Use biometrics', 'fingerprint')
           : '') +
@@ -477,30 +503,23 @@
     const ids = vault.identities,
       h = vault.hardware || {};
     return (
-      '<section class="panel list-card"><div class="list-head"><h2>My identities</h2><div class="btn-row">' +
-      btn('generate-key', 'Generate key', 'plus', 'primary') +
+      '<section class="panel list-card"><div class="list-head"><h2>My keys</h2><div class="btn-row">' +
+      btn('generate-key', 'Make my key', 'plus', 'primary') +
       btn('import-private', 'Import key', 'upload') +
       '</div></div>' +
       (ids.length ? ids.map((k) => keyRow(k)).join('') :
-        '<p>Generate a key to receive archives or sign your own.</p>') +
+        '<p>Make a key to encrypt or receive messages.</p>') +
       '</section><div class="vault-settings">' +
-      vaultSetting(
-        'vault-backups',
-        'Encrypted backups',
-        '<p class="help-text">Keep your backup password somewhere safe. You’ll need it to restore the vault.</p>' +
-        btn('export-backup', 'Export backup', 'download'),
-      ) +
       vaultSetting(
         'vault-device-unlock',
         'Biometric unlock',
         '<p class="help-text">' +
         esc(
           h.enrolled
-            ? 'Biometric unlock is enabled for this vault.'
+            ? 'Biometric unlock is on.'
             : h.available
-              ? 'Use Android’s hardware-backed keystore and enrolled strong biometrics to unlock this vault.'
-              : h.reason ||
-                'This device does not currently support hardware-backed biometric unlock.',
+              ? 'Unlock this vault with your fingerprint or face.'
+              : h.reason || 'Not available on this device.',
         ) +
         '</p>' +
         (h.enrolled
@@ -531,24 +550,28 @@
       .join('');
     return (
       '<section class="panel list-card"><div class="list-head"><h2>App color</h2></div>' +
-      '<p>Choose a color for the whole app. Your encrypted vault and key backups save this choice.</p>' +
       '<div class="accent-picker" role="group" aria-label="App color">' +
       swatches +
       '</div></section>' +
-      '<section class="panel list-card wipe-panel"><div class="list-head"><h2>Wipe local vault file</h2></div>' +
-      '<p>Removes the local vault/database file on this device (identities, contacts, and settings stored in that file). This cannot be undone, except by restoring a backup you already exported.</p>' +
-      btn('wipe-vault', 'Wipe local vault file', null, 'danger') +
+      '<section class="panel list-card backup-panel"><div class="list-head"><h2>Save or load a backup</h2></div>' +
+      '<div class="btn-row">' +
+      btn('export-backup', 'Save a backup file', 'download', 'primary') +
+      btn('import-backup', 'Load a backup file', 'upload') +
+      '</div></section>' +
+      '<section class="panel list-card wipe-panel"><div class="list-head"><h2>Erase this device’s vault</h2></div>' +
+      '<p>This cannot be undone.</p>' +
+      btn('wipe-vault', 'Erase this device’s vault', null, 'danger') +
       '</section>'
     );
   }
   function contactsPage() {
-    if (!vault.unlocked) return vaultGate(true);
+    if (!vault.unlocked) return vaultGate();
     const contacts = vault.contacts;
     return (
       '<section class="panel list-card" aria-label="Address book">' +
       (contacts.length
-        ? '<input id="contact-search" type="search" class="input search" placeholder="Search names or fingerprints" aria-label="Search contacts"><div id="contact-list"></div>'
-        : '<h2>No contacts yet</h2><p>Add a public key to encrypt for someone or verify their signature.</p>') +
+        ? '<input id="contact-search" type="search" class="input search" placeholder="Search names or safety codes" aria-label="Search contacts"><div id="contact-list"></div>'
+        : '<h2>No contacts yet</h2><p>Add someone to encrypt for them.</p>') +
       '</section>'
     );
   }
@@ -590,14 +613,14 @@
     $('vault-status').innerHTML =
       '<span class="status-icon">' +
       icon(vault.unlocked ? 'decrypt' : 'vault', 20) +
-      '</span><span><strong>Local vault</strong><small>' +
+      '</span><span><strong>Vault</strong><small>' +
       localState() +
       '</small></span>' +
       icon('right', 14);
     $('page-actions').innerHTML = vault.unlocked && page === 'vault'
       ? btn('lock-vault', 'Lock now', 'encrypt')
       : vault.unlocked && page === 'contacts'
-        ? btn('add-contact', 'Add contact', 'plus', 'primary')
+        ? btn('add-contact', 'Add someone', 'plus', 'primary')
         : '';
     $('page-content').innerHTML = page === 'vault'
       ? vaultPage()
@@ -634,12 +657,14 @@
   function clearQr() {
     qrScanner?.stop();
     qrScanner = null;
-    clearInterval(qrTimer);
+    clearTimeout(qrTimer);
     qrPlaying = false;
     qrPages = [];
     qrPage = 0;
+    qrInterval = 280;
   }
   const closeModal = () => {
+    incomingShare = null;
     clearQr();
     if (dialog.open) dialog.close();
     dialog.textContent = '';
@@ -653,10 +678,12 @@
     confirm,
     cancelable = false,
     focus = '.input,.choice input',
+    wide = false,
   }) {
     clearQr();
     if (dialog.open) dialog.close();
     modalBusy = false;
+    dialog.classList.toggle('dialog-wide', wide === true);
     dialog.innerHTML =
       '<form id="dialog-form"><div class="dialog-inner"><div class="dialog-head"><h2 id="dialog-title">' +
       esc(title) +
@@ -770,18 +797,30 @@
     '" ' +
     extra +
     '>';
+  const passwordField = (id, label, extra = '') =>
+    '<label class="field-label" for="' +
+    id +
+    '">' +
+    esc(label) +
+    '</label><div class="password-wrap"><input class="input" id="' +
+    id +
+    '" name="' +
+    id +
+    '" type="password" ' +
+    extra +
+    '><button type="button" class="password-toggle" data-password-toggle="' +
+    id +
+    '" aria-pressed="false" aria-label="Show password">Show</button></div>';
   const passwordFields = (isNew, label = 'Password') =>
-    field(
+    passwordField(
       'password',
       label,
-      'password',
       'required autocomplete="off" ' + (isNew ? 'minlength="12"' : ''),
     ) +
     (isNew
-      ? field(
+      ? passwordField(
           'confirmPassword',
-          'Confirm password',
-          'password',
+          'Type it again',
           'required autocomplete="off" minlength="12"',
         )
       : '');
@@ -791,16 +830,18 @@
   }
   const safety = () =>
     modal({
-      title: 'About StillSeal',
+      title: 'How to use StillSeal',
       description:
-        'StillSeal works offline. Archives use ANSSI’s Multi Layer Archive format, version 2.',
-      body: '<dl class="definition"><dt>Content encryption</dt><dd>AES-256-GCM</dd><dt>Post-quantum exchange</dt><dd>ML-KEM-1024</dd><dt>Classical exchange</dt><dd>X25519</dd><dt>Hybrid derivation</dt><dd>HKDF-SHA-512</dd><dt>Optional signature</dt><dd>ML-DSA-87 + Ed25519</dd></dl><p class="help-text">Recipient count and archive size may be visible. Entry names and file data are encrypted.</p><p class="help-text audit-note">The vault locks after ' +
+        'StillSeal encrypts on this device. It does not send anything over the internet.',
+      body:
+        '<ol class="how-to"><li>Create a vault password and write it down. StillSeal cannot reset it.</li><li>Make a key, then share your public key so others can encrypt for you.</li><li>Add someone by their public key file, pasted text, or QR code, and compare safety codes.</li><li>Encrypt text or a file for them. They open it in Decrypt.</li></ol><p class="help-text">The vault locks after ' +
         esc(vault.idleMinutes || 5) +
         ' minutes of inactivity.</p>' +
+        '<details class="tech-details"><summary>Technical details</summary><dl class="definition"><dt>Content encryption</dt><dd>AES-256-GCM</dd><dt>Post-quantum exchange</dt><dd>ML-KEM-1024</dd><dt>Classical exchange</dt><dd>X25519</dd><dt>Hybrid derivation</dt><dd>HKDF-SHA-512</dd><dt>Optional signature</dt><dd>ML-DSA-87 + Ed25519</dd></dl><p class="help-text">Archives use ANSSI’s Multi Layer Archive format, version 2. Recipient count and archive size may be visible. Entry names and file data are encrypted.</p>' +
         (onAndroid()
-          ? '<p class="help-text audit-note">Android controls clipboard access. StillSeal checks expired copies when you return. Clipboard history and input methods are controlled by your device.</p><p class="help-text audit-note">Leaving StillSeal locks the vault. The system file picker and biometric prompt retain the session until the five-minute timeout.</p>'
-          : '<p class="help-text audit-note">Copied text expires after 45 seconds. StillSeal clears its own clipboard entry when that timer ends or the vault locks, and leaves another program’s replacement in place. On Windows, copies are excluded from clipboard history and cloud clipboard.</p><p class="help-text audit-note">This desktop build unlocks with the vault password. Its file chooser stays inside StillSeal, and the vault locks after the idle time above.</p>') +
-        '<p class="help-text audit-note">An independent application security audit is required before production use. MLA documents that its ML-KEM and ML-DSA libraries lack formal third-party audits.</p>' +
+          ? '<p class="help-text audit-note">Android controls clipboard access. Clipboard history and input methods are controlled by your device. The system file picker and biometric prompt retain the session until the five-minute timeout.</p>'
+          : '<p class="help-text audit-note">StillSeal clears its own clipboard entry when the timer ends or the vault locks, and leaves another program’s replacement in place. On Windows, copies are excluded from clipboard history and cloud clipboard. This desktop build unlocks with the vault password. Its file chooser stays inside StillSeal.</p>') +
+        '<p class="help-text audit-note">An independent application security audit is required before production use. MLA documents that its ML-KEM and ML-DSA libraries lack formal third-party audits.</p></details>' +
         (vault.version ? '<p class="help-text audit-note">Version ' + esc(vault.version) + '</p>' : ''),
     });
   function gate(then) {
@@ -816,14 +857,14 @@
     modal({
       title: create ? 'Create your vault' : 'Unlock your vault',
       description: create
-        ? 'Choose a password of at least 12 characters. You will need it to recover your local vault.'
-        : 'Enter your vault password to access your keys and contacts.',
+        ? 'Write this password down. StillSeal cannot reset it. Use at least 12 characters.'
+        : '',
       body:
         passwordFields(create) +
         (create
           ? btn(
               'restore-instead',
-              'Restore a backup instead',
+              'Load a backup file',
               'upload',
               'link-btn',
             )
@@ -844,26 +885,44 @@
         await update();
         closeModal();
         toast(create ? 'Vault created.' : 'Vault unlocked.');
+        if (create && needsFirstKey()) {
+          changePage('vault', false);
+          generate();
+          return;
+        }
         then?.();
       },
     });
   }
-  function generate() {
+  function afterFirstKey(id) {
+    pendingSetupId = id || '';
     modal({
-      title: 'Generate an identity',
-      description: 'Choose a name for this encryption and signing identity.',
+      title: 'Your key is ready',
+      body:
+        '<div class="btn-row">' +
+        btn('setup-share-key', 'Share this key', 'qr', 'primary') +
+        btn('setup-add-contact', 'Add someone', 'users') +
+        btn('setup-goto-encrypt', 'Go to Encrypt', null, 'link-btn') +
+        '</div>',
+    });
+  }
+  function generate() {
+    const first = needsFirstKey();
+    modal({
+      title: first ? 'Make your first key' : 'Make a key',
       body: field(
         'name',
-        'Identity name',
+        'Key name',
         'text',
-        'required maxlength="100" autocomplete="off" placeholder="e.g. Personal key"',
+        'required maxlength="100" autocomplete="off" placeholder="e.g. Personal"',
       ),
-      confirm: 'Generate key',
+      confirm: 'Make my key',
       submit: async (data) => {
-        await bridge('generateKey', { name: data.name.trim() });
+        const result = await bridge('generateKey', { name: data.name.trim() });
         await update();
         closeModal();
-        toast('Identity generated.');
+        toast('Key created.');
+        if (first) afterFirstKey(keyId(result));
       },
     });
   }
@@ -896,19 +955,16 @@
           : '';
       const any = ids.length + contacts.length > 0;
       modal({
-        title: 'Select recipients',
-        description: any
-          ? 'Choose everyone who should be able to open this archive.'
-          : 'Add a recipient’s public key or generate a key to encrypt for yourself.',
+        title: 'Choose who can open this',
         body: any
           ? '<div class="choices">' +
-            choices(ids, 'My identities') +
+            choices(ids, 'My keys') +
             choices(contacts, 'Contacts') +
             '</div>' +
-            btn('new-contact-from-picker', 'Add contact', 'plus', 'link-btn')
+            btn('new-contact-from-picker', 'Add someone', 'plus', 'link-btn')
           : '<div class="btn-row">' +
-            btn('new-contact-from-picker', 'Add contact', 'plus', 'primary') +
-            btn('new-key-from-picker', 'Generate key', 'key') +
+            btn('new-contact-from-picker', 'Add someone', 'plus', 'primary') +
+            btn('new-key-from-picker', 'Make my key', 'key') +
             '</div>',
         confirm: any ? 'Apply selection' : null,
         submit: async () => {
@@ -924,16 +980,16 @@
     });
   }
   function privateChoice(id) {
-    if (id === null) return 'Match automatically';
+    if (id === null) return 'Let StillSeal choose';
     const choice = vault.identities.find(row => row.id === id);
-    return choice ? choice.name + (choice.active === false ? ' (revoked)' : '') : 'Selected key unavailable';
+    return choice ? choice.name + (choice.active === false ? ' (revoked)' : '') : 'That key is not in this vault';
   }
   function pickPrivateKey() {
     gate(() => {
       const d = draft.decrypt;
-      const options = [{ id: '', name: 'Match automatically' }, ...vault.identities];
+      const options = [{ id: '', name: 'Let StillSeal choose' }, ...vault.identities];
       modal({
-        title: 'Choose a private key',
+        title: 'Choose how to open this',
         body: '<div class="choices">' + options.map(key =>
           '<label class="choice"><input type="radio" name="privateKey" value="' +
           esc(key.id) + '" ' + (key.id === (d.privateKeyId ?? '') ? 'checked' : '') +
@@ -941,13 +997,13 @@
           '</span><span class="row-label"><strong>' + esc(key.name) +
           '</strong><small>' + (key.id
             ? (key.active === false ? 'Revoked · ' : '') + esc(key.id.slice(0, 24)) + '…'
-            : 'Try the private keys in your vault.') + '</small></span></label>',
+            : 'Try the keys in your vault.') + '</small></span></label>',
         ).join('') + '</div>',
         confirm: 'Apply selection',
         submit: async ({ privateKey }) => {
           if (d !== draft.decrypt || !vault.unlocked) throw Error('Unlock the vault and try again.');
           if (privateKey === undefined || (privateKey && !vault.identities.some(key => key.id === privateKey)))
-            throw Error('Choose an available key or use automatic matching.');
+            throw Error('Choose an available key or let StillSeal choose.');
           d.privateKeyId = privateKey || null;
           d.error = '';
           d.result = null;
@@ -966,19 +1022,22 @@
       'required autocomplete="off" maxlength="100" value="' + esc(name) + '"',
     );
     modal({
-      title: qr ? 'Scan public key' : 'Add a contact',
+      title: qr ? 'Scan their public key' : 'Add someone',
       description: qr
-        ? 'Point your camera at the looping QR code. StillSeal collects the parts for you.'
-        : 'Choose a local public key file from a recipient you trust.',
+        ? 'Point your camera at the looping QR code.'
+        : 'Compare safety codes with them.',
       focus: qr ? '#qr-scan-camera' : '.input',
       body: qr
           ? '<section id="qr-scan" class="qr-scan" aria-label="Camera scanner"><video playsinline muted hidden aria-label="Camera preview"></video><div id="qr-scan-count" class="qr-scan-count" role="status"></div><progress max="1" value="0" aria-label="QR scan progress"></progress><p id="qr-scan-status" class="help-text" role="status"></p><div class="btn-row">' +
             btn('qr-scan-camera', 'Start camera', null) +
             btn('qr-scan-reset', 'Reset scan', null, 'link-btn') +
             '</div></section>' + contactName +
-            '<details class="qr-paste"><summary>Paste QR parts</summary><label class="field-label" for="qr-parts">Scanned QR parts</label><textarea id="qr-parts" class="input" name="parts" maxlength="24500" spellcheck="false"></textarea></details>' +
-            btn('add-contact-file', 'Use public key file', 'file', 'link-btn')
-          : contactName + btn('add-contact-qr', 'Scan QR codes', 'qr', 'link-btn'),
+            '<details class="qr-paste"><summary>Paste QR parts</summary><label class="field-label" for="qr-parts">Scanned QR parts</label><textarea id="qr-parts" class="input" name="parts" maxlength="80000" spellcheck="false"></textarea></details>' +
+            btn('add-contact-file', 'Use public key file', 'file', 'link-btn') +
+            btn('add-contact-text', 'Paste public key', 'text', 'link-btn')
+          : contactName +
+            btn('add-contact-qr', 'Scan QR codes', 'qr', 'link-btn') +
+            btn('add-contact-text', 'Paste public key', 'text', 'link-btn'),
       confirm: qr ? 'Import contact' : 'Choose public key…',
       submit: async (data) => {
         const name = data.name.trim();
@@ -989,7 +1048,7 @@
           $('qr-scan-camera').disabled = true;
           const pasted = data.parts?.trim();
           parts = pasted
-            ? pasted.split(/(?=Stillseal-Public\/1\/)/u).map((s) => s.trim()).filter(Boolean)
+            ? pasted.split(/(?=Stillseal-Public\/1\/|STILLSEAL-PUBLIC\/2\/)/u).map((s) => s.trim()).filter(Boolean)
             : qrScanner.parts.completed();
           if (!parts) throw Error('Scan all parts or paste a complete QR set.');
         }
@@ -1000,30 +1059,60 @@
         if (result === null) return;
         await update();
         closeModal();
-        toast('Contact added. Compare its fingerprint with your recipient.');
+        toast('Contact added. Compare the safety code with them.');
       },
     });
     if (qr) qrScanner = new window.stillsealQr.Scanner($('qr-scan'));
   }
-  function importKey() {
+  function pastePublic(name = '') {
     modal({
-      title: 'Import a private key',
-      description:
-        'Choose an MLA private key file or restore a password-encrypted identity backup.',
+      title: 'Paste their public key',
+      description: 'Compare safety codes with them.',
+      focus: '#public-key-text',
       body:
         field(
           'name',
-          'Identity name',
+          'Contact name',
+          'text',
+          'required autocomplete="off" maxlength="100" value="' + esc(name) + '"',
+        ) +
+        '<label class="field-label" for="public-key-text">Public key</label>' +
+        '<textarea id="public-key-text" class="input key-text" name="text" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Public key"></textarea>' +
+        btn('add-contact-file', 'Use public key file', 'file', 'link-btn') +
+        btn('add-contact-qr', 'Scan QR codes', 'qr', 'link-btn'),
+      confirm: 'Import public key',
+      submit: async (data) => {
+        const contact = data.name.trim();
+        const text = (data.text || '').trim();
+        if (!contact) throw Error('Enter a contact name.');
+        if (!text) throw Error('Paste a StillSeal public key.');
+        const result = await bridge('importPublicText', { name: contact, text });
+        if (result === null) return;
+        await update();
+        closeModal();
+        toast('Contact added. Compare the safety code with them.');
+      },
+    });
+  }
+  function importKey() {
+    const first = needsFirstKey();
+    modal({
+      title: 'Import a key',
+      description: 'Adds one key. Does not replace this vault.',
+      body:
+        field(
+          'name',
+          'Key name',
           'text',
           'required maxlength="100" autocomplete="off"',
         ) +
         btn(
           'import-identity-backup',
-          'Use encrypted key backup',
+          'Load a key backup',
           'archive',
           'link-btn',
         ),
-      confirm: 'Choose private key…',
+      confirm: 'Choose key file…',
       submit: async (data) => {
         const result = await bridge('importPrivate', {
           name: data.name.trim(),
@@ -1031,30 +1120,51 @@
         if (result === null) return;
         await update();
         closeModal();
-        toast('Private key imported.');
+        toast('Key imported.');
+        if (first) afterFirstKey(keyId(result));
       },
     });
   }
-  function backup(op, id = null) {
+  function backup(op, id = null, confirmed = false) {
     const exp = op.startsWith('export'),
       single = op.includes('Identity'),
       restore = !exp;
+    if (restore && !single && vault.exists && !confirmed) {
+      modal({
+        title: 'Load this backup file?',
+        description:
+          'The keys, contacts, and settings on this phone or computer will be removed. Then this device will have the keys, contacts, and settings from the backup file. The backup file itself is not deleted.',
+        confirm: 'Load backup file',
+        submit: async () => {
+          closeModal();
+          backup(op, id, true);
+        },
+      });
+      const submit = $('dialog-submit');
+      if (submit) {
+        submit.classList.remove('primary');
+        submit.classList.add('danger');
+      }
+      return;
+    }
     const title = exp
       ? single
-        ? 'Back up this key'
-        : 'Back up your vault'
+        ? 'Save a copy of this key'
+        : 'Save a backup file'
       : single
-        ? 'Restore a key backup'
-        : 'Restore your vault';
+        ? 'Load a key backup'
+        : 'Load a backup file';
     modal({
       title,
       description: exp
-        ? 'Choose a backup password of at least 12 characters. You will need this password to restore the backup.'
+        ? single
+          ? 'Write this backup password down. StillSeal cannot reset it. Use at least 12 characters. This locked file holds a copy of this one key. It does not change the vault on this phone or computer.'
+          : 'Write this backup password down. StillSeal cannot reset it. This locked file holds a copy of your keys, contacts, and settings. This phone or computer does not change.'
         : single
-          ? 'Enter the password used to encrypt this identity backup.'
-          : 'Enter the password for the encrypted vault backup.',
+          ? 'Enter the password for that key backup file. This adds that key to the vault here. It does not remove the rest of the vault.'
+          : 'Enter the password for that backup file.',
       body: passwordFields(exp, 'Backup password'),
-      confirm: restore ? 'Choose backup…' : 'Choose destination…',
+      confirm: restore ? 'Choose backup file…' : 'Save backup file…',
       submit: async (data) => {
         if (exp) passwordsMatch(data);
         const payload = { password: data.password };
@@ -1062,24 +1172,48 @@
         const result = await bridge(op, payload);
         if (result === null) return;
         await update();
+        if (restore) {
+          const allowed = new Set([
+            ...(vault.identities || []).map((row) => row.id),
+            ...(vault.contacts || []).map((row) => row.id),
+          ]);
+          draft.encrypt.recipients = draft.encrypt.recipients.filter((id) =>
+            allowed.has(id),
+          );
+          if (
+            draft.encrypt.signer &&
+            !activeKeys().some((row) => row.id === draft.encrypt.signer)
+          ) {
+            draft.encrypt.signed = false;
+            draft.encrypt.signer = '';
+          }
+        }
         closeModal();
-        toast(exp ? 'Encrypted backup saved.' : 'Backup restored.');
+        toast(
+          exp
+            ? single
+              ? 'Copy of this key saved.'
+              : 'Backup file saved.'
+            : single
+              ? 'Key backup loaded.'
+              : 'Backup file loaded.',
+        );
       },
     });
   }
   function wipeDatabase() {
     const revision = vault.revision || null;
     modal({
-      title: 'Wipe local vault file?',
+      title: 'Erase this device’s vault?',
       description:
-        'This removes the local vault/database file on this device (identities, contacts, and settings stored in that file). It cannot be undone, except by restoring a backup you already exported.',
+        'This removes the vault on this device, including your keys, contacts, and settings. It cannot be undone unless you already saved a backup.',
       body: field(
         'wipe-phrase',
         'Type WIPE ME to confirm',
         'text',
         'required autocomplete="off" spellcheck="false" autocapitalize="off"',
       ),
-      confirm: 'Wipe vault file',
+      confirm: 'Erase vault',
       submit: async (data) => {
         if (data['wipe-phrase'] !== 'WIPE ME')
           throw Error('Type WIPE ME to confirm.');
@@ -1088,7 +1222,7 @@
         await update();
         closeModal();
         changePage('vault');
-        toast('Local vault file removed.');
+        toast('Vault removed from this device.');
       },
     });
     const phrase = $('wipe-phrase');
@@ -1108,9 +1242,6 @@
     const unlocking = operation === 'unlockHardware';
     modal({
       title: removing ? 'Remove biometric unlock' : unlocking ? 'Unlock with biometrics' : 'Set up biometric unlock',
-      description: removing
-        ? 'Confirm your vault password to remove biometric unlock.'
-        : 'Android will ask you to verify with an enrolled strong biometric.',
       body: removing ? passwordFields(false) : '',
       confirm: removing ? 'Remove biometric unlock' : 'Verify with Android',
       submit: async (data) => {
@@ -1130,18 +1261,19 @@
       title: k.name,
       description: own
         ? k.active === false
-          ? 'Revoked identity. Its private key can still open older archives until you delete it.'
-          : 'Local encryption and signing identity.'
-        : 'Contact public key. Confirm this fingerprint through a separate trusted channel.',
+          ? 'Revoked. It can still open older files until you delete it.'
+          : 'Compare this safety code with anyone who adds you.'
+        : 'Compare this safety code with them.',
       body:
-        '<span class="field-label">SHA-256 fingerprint</span><code class="fingerprint">' +
+        '<span class="field-label">Safety code</span><code class="fingerprint">' +
         esc(k.fingerprint || k.id) +
         '</code><div id="detail-actions">' +
-        btn('copy-fingerprint', 'Copy fingerprint', 'copy') +
-        btn('show-qr', 'Public-key QR', 'qr') +
-        btn('export-public', 'Export public key', 'download') +
+        btn('copy-fingerprint', 'Copy safety code', 'copy') +
+        btn('show-qr', 'Share as QR', 'qr') +
+        btn('share-text', 'Share as text', 'text') +
+        btn('export-public', 'Save public key', 'download') +
         (own
-          ? btn('backup-key', 'Back up this key', 'archive') +
+          ? btn('backup-key', 'Save a copy of this key', 'archive') +
             (k.active !== false
               ? btn('rotate-key', 'Rotate key', 'rotate') +
                 btn('revoke-key', 'Revoke key', 'ban')
@@ -1167,42 +1299,91 @@
       )
     )
       throw Error('Unable to display the public-key QR set.');
+    await Promise.all(images.map((src) => new Promise((resolve) => {
+      const image = new Image();
+      image.onload = image.onerror = () => resolve();
+      image.src = src;
+    })));
+    if (source !== $('dialog-form') || !dialog.open || !vault.unlocked) return;
+    const interval = Number(value?.interval);
     modal({
       title: 'Public-key QR codes',
-      description: 'On the other device, open Contacts and choose Scan QR codes.',
+      description:
+        images.length +
+        (images.length === 1 ? ' code. ' : ' codes. ') +
+        'Leave this playing until every code is read.',
+      wide: true,
       body:
-        '<img class="qr-image" id="qr-image" alt="Public key QR"><div class="qr-step">' +
+        '<div class="qr-frame"><img class="qr-image" id="qr-image" alt="Public key QR"></div>' +
+        '<progress class="qr-progress" id="qr-progress" value="1" max="' +
+        images.length +
+        '" aria-label="QR playback"></progress><div class="qr-step">' +
         btn('qr-prev', 'Previous', null) +
         '<span id="qr-number"></span>' +
         btn('qr-next', 'Next', null) +
         '</div><div class="qr-playback">' + btn('qr-play', 'Pause', null, 'link-btn') + '</div>',
     });
     qrPages = images;
+    qrInterval = interval >= 180 && interval <= 700 ? interval : 280;
     qrPlaying = qrPages.length > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     drawQR();
     updateQrPlayback();
+  }
+  async function shareText() {
+    const source = $('dialog-form');
+    const value = await bridge('publicText', { id: detailId });
+    if (source !== $('dialog-form') || !dialog.open || !vault.unlocked) return;
+    const text = value && value.text;
+    if (
+      typeof text !== 'string' ||
+      !text ||
+      text.length > 16384 ||
+      /[^\n\r\t\x20-\x7e]/u.test(text)
+    )
+      throw Error('Unable to show this public key.');
+    modal({
+      title: 'Public key text',
+      wide: true,
+      body:
+        '<label class="field-label" for="public-key-text">Public key</label>' +
+        '<textarea id="public-key-text" class="input key-text" readonly spellcheck="false" aria-label="Public key"></textarea>' +
+        '<div class="btn-row key-text-actions">' +
+        btn('copy-public-text', 'Copy public key', 'copy') +
+        '</div>',
+    });
+    const box = $('public-key-text');
+    if (box) box.value = text;
   }
   function drawQR() {
     if (!$('qr-image')) return;
     $('qr-image').src = qrPages[qrPage];
     $('qr-image').alt = 'Public key QR, part ' + (qrPage + 1) + ' of ' + qrPages.length;
     $('qr-number').textContent = qrPage + 1 + ' of ' + qrPages.length;
-    $('qr-prev').disabled = qrPage === 0;
-    $('qr-next').disabled = qrPage === qrPages.length - 1;
+    $('qr-prev').disabled = qrPages.length < 2;
+    $('qr-next').disabled = qrPages.length < 2;
+    const bar = $('qr-progress');
+    if (bar) {
+      bar.max = qrPages.length;
+      bar.value = qrPage + 1;
+    }
   }
   function updateQrPlayback() {
-    clearInterval(qrTimer);
+    clearTimeout(qrTimer);
+    qrTimer = 0;
     const play = $('qr-play');
     if (!play || !qrPages.length) return;
     play.disabled = qrPages.length < 2;
     play.textContent = qrPlaying ? 'Pause' : 'Play';
     play.setAttribute('aria-label', qrPlaying ? 'Pause QR sequence' : 'Play QR sequence');
-    if (qrPlaying && !document.hidden) {
-      qrTimer = setInterval(() => {
-        qrPage = (qrPage + 1) % qrPages.length;
-        drawQR();
-      }, 1200);
-    }
+    if (!(qrPlaying && !document.hidden && qrPages.length > 1)) return;
+    const hold = qrInterval;
+    qrTimer = setTimeout(() => {
+      qrTimer = 0;
+      if (!qrPlaying || document.hidden || !$('qr-image') || qrPages.length < 2) return;
+      qrPage = (qrPage + 1) % qrPages.length;
+      drawQR();
+      updateQrPlayback();
+    }, hold);
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && qrScanner?.active)
@@ -1237,31 +1418,31 @@
     if (!k) return;
     const copy = {
       rotateKey: {
-        title: 'Rotate this identity?',
+        title: 'Rotate this key?',
         description:
-          'Generate fresh encryption and signing keys for ' +
+          'Make a new key for ' +
           k.name +
-          '. The revoked keys stay in your vault for older archives. Share the new public key with your contacts.',
+          '. The old key stays so you can still open older files. Share the new public key with your contacts.',
         confirm: 'Rotate key',
-        toast: 'Identity rotated. Share the new public key.',
+        toast: 'Key rotated. Share the new public key.',
       },
       revokeKey: {
-        title: 'Revoke this identity?',
+        title: 'Revoke this key?',
         description:
           'Stop using ' +
           k.name +
-          ' for new encryption and signing. The private key stays in this vault so you can still open older archives until you delete it.',
+          ' for new encryption. It stays in this vault so you can still open older files until you delete it.',
         confirm: 'Revoke key',
-        toast: 'Identity revoked.',
+        toast: 'Key revoked.',
       },
       deleteIdentity: {
-        title: 'Delete this identity?',
+        title: 'Delete this key?',
         description:
           'Remove ' +
           k.name +
-          ' and its private key from this vault. You will not be able to open archives for this key here unless you import it again.',
+          ' from this vault. You will not be able to open files for this key here unless you import it again.',
         confirm: 'Delete key',
-        toast: 'Identity deleted.',
+        toast: 'Key deleted.',
       },
       removeContact: {
         title: 'Delete this contact?',
@@ -1305,6 +1486,47 @@
         submit.classList.add('danger');
       }
     }
+  }
+  function attachShared(which) {
+    const source = incomingShare;
+    incomingShare = null;
+    closeModal();
+    if (!source?.token || (which !== 'encrypt' && which !== 'decrypt')) return;
+    page = which;
+    const d = draft[which];
+    d.mode = 'file';
+    d.input = source;
+    d.text = '';
+    d.result = null;
+    d.error = '';
+    if (which === 'encrypt') d.shredOriginal = false;
+    render();
+    $('workspace')?.focus();
+    window.scrollTo(0, 0);
+  }
+  function offerSharedFile(source) {
+    if (!source?.token || source.kind === 'folder') {
+      toast(
+        source?.kind === 'folder'
+          ? 'Choose a file or text. Folder encryption is not available.'
+          : 'That shared file could not be opened.',
+      );
+      return;
+    }
+    incomingShare = source;
+    const detail = [source.name || 'Shared file', sizeLabel(source.size)]
+      .filter(Boolean)
+      .join(' · ');
+    modal({
+      title: 'Encrypt or decrypt?',
+      description: detail,
+      body:
+        '<div class="btn-row share-choice">' +
+        btn('share-encrypt', 'Encrypt', 'encrypt', 'primary') +
+        btn('share-decrypt', 'Decrypt', 'decrypt') +
+        '</div>',
+      focus: '#share-encrypt',
+    });
   }
   async function pickSource() {
     const op = page, d = draft[op], mode = d.mode;
@@ -1405,6 +1627,16 @@
     const id = target.id,
       ds = target.dataset;
     if (job && target.closest('.work-panel')) return;
+    if (ds.passwordToggle) {
+      const input = $(ds.passwordToggle);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      target.setAttribute('aria-pressed', show ? 'true' : 'false');
+      target.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      target.textContent = show ? 'Hide' : 'Show';
+      return;
+    }
     if (ds.nav) {
       changePage(ds.nav);
       return;
@@ -1471,6 +1703,19 @@
       case 'generate-key':
         generate();
         break;
+      case 'setup-share-key':
+        closeModal();
+        if (pendingSetupId) keyDetails(pendingSetupId);
+        break;
+      case 'setup-add-contact':
+        closeModal();
+        changePage('contacts');
+        addContact();
+        break;
+      case 'setup-goto-encrypt':
+        closeModal();
+        changePage('encrypt');
+        break;
       case 'new-key-from-picker':
         closeModal();
         changePage('vault');
@@ -1489,6 +1734,9 @@
         break;
       case 'add-contact-file':
         addContact(false, $('name')?.value);
+        break;
+      case 'add-contact-text':
+        pastePublic($('name')?.value);
         break;
       case 'export-backup':
         backup('exportBackup');
@@ -1541,6 +1789,12 @@
       case 'pick-input':
         await pickSource();
         break;
+      case 'share-encrypt':
+        attachShared('encrypt');
+        break;
+      case 'share-decrypt':
+        attachShared('decrypt');
+        break;
       case 'run-action':
         await run();
         break;
@@ -1549,7 +1803,7 @@
         break;
       case 'copy-result':
         await bridge('copy', { text: draft[page].result.text });
-        toast('Copied. Clears after 45 seconds while StillSeal has focus, or when you return.');
+        toast('Copied. Clears after 45 seconds.');
         break;
       case 'save-result': {
         const saved = await bridge('saveText', {
@@ -1563,22 +1817,32 @@
         const k = keyById(detailId);
         if (k) {
           await bridge('copy', { text: k.fingerprint || k.id });
-          toast('Fingerprint copied.');
+          toast('Safety code copied.');
         }
         break;
       }
       case 'show-qr':
         await showQR();
         break;
+      case 'share-text':
+        await shareText();
+        break;
+      case 'copy-public-text': {
+        const text = $('public-key-text')?.value;
+        if (!text) throw Error('Unable to copy this public key.');
+        await bridge('copy', { text });
+        toast('Public key copied.');
+        break;
+      }
       case 'qr-prev':
         qrPlaying = false;
-        qrPage = Math.max(0, qrPage - 1);
+        qrPage = (qrPage + qrPages.length - 1) % qrPages.length;
         drawQR();
         updateQrPlayback();
         break;
       case 'qr-next':
         qrPlaying = false;
-        qrPage = Math.min(qrPages.length - 1, qrPage + 1);
+        qrPage = (qrPage + 1) % qrPages.length;
         drawQR();
         updateQrPlayback();
         break;
@@ -1652,10 +1916,8 @@
       if (!activeKeys().length) {
         e.target.checked = false;
         modal({
-          title: 'Generate a signing identity',
-          description:
-            'Create an identity in your vault before signing an archive.',
-          body: btn('new-key-from-picker', 'Generate key', 'key', 'primary'),
+          title: 'Make a signing key',
+          body: btn('new-key-from-picker', 'Make my key', 'key', 'primary'),
         });
         return;
       }
@@ -1706,7 +1968,7 @@
           el.setRangeText('', start, end, 'start');
           el.dispatchEvent(new Event('input', { bubbles: true }));
         }
-        toast('Copied. Clears after 45 seconds while StillSeal has focus, or when you return.');
+        toast('Copied. Clears after 45 seconds.');
       })
       .catch((error) => toast(error.message));
   }
@@ -1768,13 +2030,22 @@
     if (m) m.textContent = job.message;
   });
   window.addEventListener('stillseal:drop', (e) => {
-    if (job || dialog.open) return;
     const source = e.detail;
+    const shared = window.StillsealAndroid?.takeShareMark?.() === true;
     if (source?.error) {
       toast(source.error);
       return;
     }
     if (!source?.token) return;
+    if (shared) {
+      if (job) {
+        toast('Finish the current operation before opening a shared file.');
+        return;
+      }
+      offerSharedFile(source);
+      return;
+    }
+    if (job || dialog.open) return;
     const isArchive =
       source.kind === 'archive' ||
       String(source.name).toLowerCase().endsWith('.mla');
@@ -1793,6 +2064,7 @@
     render();
   });
   render();
+  window.StillsealAndroid?.consumeShare?.();
   update().catch((e) => {
     if (draft[page]) {
       draft[page].error = e.message;

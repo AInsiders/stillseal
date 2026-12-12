@@ -60,7 +60,7 @@ class AndroidGutmannHost(unittest.TestCase):
         self.assertNotIn("!onAndroid() && d.mode === 'file'", text)
         self.assertIn("data.shredOriginal = d.mode === 'file' && !!d.shredOriginal", text)
         self.assertIn("Shred original after encryption (Gutmann, 35 passes)", text)
-        self.assertIn("On flash storage and SSDs, copies may remain", text)
+        self.assertIn("Off by default. This destroys the original file.", text)
 
 
 if __name__ == "__main__":

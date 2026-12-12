@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terms — StillSeal</title>
+  <meta name="description" content="Terms for the StillSeal website, apps, and SDK. Original code is proprietary to A.Insiders Network.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="assets/logo.png" type="image/png">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css?v=discord">
+  <script>document.documentElement.classList.add("motion")</script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <div class="backdrop" aria-hidden="true">
+    <div class="parallax layer-far">
+      <span class="bloom bloom-a"></span>
+      <span class="bloom bloom-b"></span>
+      <span class="orbit"></span>
+    </div>
+    <div class="parallax layer-mid">
+      <svg class="ribbons" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#f5f7f8" stop-opacity="0"/>
+            <stop offset="0.42" stop-color="#d5dae1" stop-opacity="0.85"/>
+            <stop offset="0.5" stop-color="#ffffff" stop-opacity="1"/>
+            <stop offset="0.62" stop-color="#8e959e" stop-opacity="0.45"/>
+            <stop offset="1" stop-color="#f5f7f8" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="fluoro" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#00e5ff" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#00e5ff" stop-opacity="1"/>
+            <stop offset="1" stop-color="#00e5ff" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path class="trace trace-1" d="M1040 -80 C 1180 70, 1360 -30, 1580 150" fill="none" stroke="url(#chrome)" stroke-width="16" stroke-linecap="round"/>
+        <path class="trace trace-2" d="M-220 780 C -40 690, 90 930, -60 1080" fill="none" stroke="url(#fluoro)" stroke-width="2.4" stroke-linecap="round"/>
+        <path class="trace trace-3" d="M760 1040 C 1040 930, 1280 1120, 1700 960" fill="none" stroke="url(#chrome)" stroke-width="8" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <a class="logo" href="index.html">
+      <img class="logo-mark" src="assets/logo.png" alt="" width="33" height="40">
+      StillSeal
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" aria-label="Primary">
+      <a href="index.html#protect">Quantum hybrid</a>
+      <a href="index.html#features">Features</a>
+      <a href="index.html#how">How it works</a>
+      <a href="index.html#security">Security</a>
+      <a href="index.html#faq">FAQ</a>
+      <span class="nav-rule" aria-hidden="true"></span>
+      <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer">Discord</a>
+      <a class="nav-cta" href="index.html#download">Download</a>
+    </nav>
+  </header>
+
+  <main id="content">
+    <article class="band legal">
+      <div class="wrap">
+        <p class="eyebrow">StillSeal</p>
+        <h1>Terms</h1>
+        <p class="legal-date">December 11, 2026. These terms are between you and A.Insiders Network.</p>
+        <p>They cover this website, the published StillSeal apps, and the StillSeal SDK. The <a href="https://github.com/AInsiders/stillseal/blob/main/LICENSE">LICENSE</a> file in the public repository is the copyright license for the original code. These terms explain how that license applies when you read the site or install a published build. The <a href="privacy.html">privacy policy</a> explains what the apps and this website do with information.</p>
+        <p>If you do not agree to these terms, do not download the apps or the SDK, and do not use them.</p>
+
+        <h2>The software</h2>
+        <p>StillSeal seals text or a single file. Every archive uses ML-KEM-1024 and X25519 together, then HKDF-SHA-512 and streaming AES-256-GCM. Optional signatures use Ed25519 and ML-DSA-87 together. Recipient keys and signing keys are separate. You do not pick the algorithms.</p>
+        <p>Version 1.0 has been audited. You keep the keys on your own device. There is no account. A.Insiders Network cannot open your vault, reset a vault password, or recover a password you lose.</p>
+        <p>This version encrypts text or one file. It does not encrypt a folder. Archives that were already packed as folders can still be decrypted.</p>
+        <p>The apps are an offline vault. They do not send the vault to A.Insiders Network, to an AI service, or to Discord. The Android package has no Internet permission. On Linux, the process tree cannot create IPv4, IPv6, or packet sockets.</p>
+
+        <h2>Published builds</h2>
+        <p>Installers are the files on the GitHub releases page for AInsiders/stillseal. Check the SHA-256 listed with that release before you install. A download from somewhere else is not a StillSeal release.</p>
+        <ul>
+          <li>Windows: the 64-bit setup. It needs administrator access and the Windows Base Filtering Engine service.</li>
+          <li>Linux: 64-bit, glibc 2.39 or later, and libseccomp2. The installer and the archive are both part of that release. Run <span class="file">stillseal_linux</span> from the folder that contains both.</li>
+          <li>Android: Android 11 or newer, 64-bit ARM and x86-64, package <span class="file">org.stillseal.rebuilt</span>. If a build signed by someone else is already installed, uninstall that build yourself first. This installer does not uninstall the app for you.</li>
+          <li>Python SDK: Python 3.11 or later. It uses the same archive format. It does not open a vault, and it does not replace the apps.</li>
+        </ul>
+
+        <h2>The license</h2>
+        <p>Original StillSeal code is proprietary, source-available software. Copyright © 2026 A.Insiders Network. All rights reserved. That includes the StillSeal application and the StillSeal SDK: the sdk tree, the stillseal_sdk package, and the published stillseal_sdk.zip.</p>
+        <p>The LICENSE file is the copyright license. These terms do not replace it. If a sentence here and the LICENSE file ever differ, the LICENSE file controls the copyright in the original code.</p>
+
+        <h2>What you may do</h2>
+        <ul>
+          <li>Download the published Windows, Linux, and Android installers from the GitHub releases and run them on your own devices.</li>
+          <li>View the public repository, including browsing, cloning, and a GitHub fork, solely to inspect the code.</li>
+          <li>Run the Python SDK on your own machine for archives you are allowed to handle.</li>
+          <li>Read this website, including the privacy policy and these terms.</li>
+        </ul>
+
+        <h2>What you may not do</h2>
+        <p>You may not copy, modify, merge, publish, distribute, sublicense, or sell StillSeal or the SDK. You may not place either of them, in whole or in part, in another product or service, except with written permission from A.Insiders Network.</p>
+        <p>A view, clone, fork, or download — including a download of stillseal_sdk.zip — is not permission to ship StillSeal, the SDK, redistribute them, or create or ship a derivative work.</p>
+        <p>Third-party components included with the software stay under their own licenses. That includes, without limitation, Qt, MLA, Bouncy Castle, ZXing, fonts, Rust crates, and the notices under the ui/licenses and vendor trees in the repository. Those licenses continue to apply to those components. The StillSeal LICENSE covers original StillSeal code only.</p>
+        <p>You may not copy this site’s original text or design into another product except with written permission from A.Insiders Network.</p>
+
+        <h2>Your vault</h2>
+        <p>You choose the vault password and you keep any backup. Export a full encrypted backup from Settings and store that file somewhere you control. Wiping the local vault deletes the identities, contacts, and settings on that device after you type WIPE ME. They come back only if you restore a backup you already exported.</p>
+        <p>Compare a contact’s full SHA-256 fingerprint on a channel you trust before you rely on that public key. StillSeal cannot tell you that a key you imported belongs to the person you meant.</p>
+        <p>Optional shred overwrites one original file on the device after a successful encrypt, and only if you turn it on. It is limited to a regular file on a local magnetic disk. It skips SSDs, cloud-sync folders, network shares, and copy-on-write volumes. If you need the original, leave shred off.</p>
+
+        <h2>The website</h2>
+        <p>You may read this site. Download counts on the homepage are sums of GitHub’s public download counts for the Windows, Linux, and Android release files. Checksum files and the SDK are not included. The numbers can change, and a failed request leaves the count blank rather than showing a made-up number.</p>
+        <p>The site does not ask you to create an account. Links to GitHub, Discord, and the security notes leave this site.</p>
+
+        <h2>Discord</h2>
+        <p>The StillSeal Discord is <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer">discord.gg/6QqkA9xBYG</a>. Joining is optional. Discord’s own terms govern that service. The apps do not connect to Discord, and joining does not connect your vault.</p>
+        <p>Do not post someone else’s private keys, vault password, vault backup, or files there. A.Insiders Network cannot recover a secret after it has been posted.</p>
+
+        <h2>Your responsibility</h2>
+        <p>You are responsible for how you use StillSeal and for the devices you install it on. Use it only with messages, files, and keys you are allowed to handle. A.Insiders Network does not review the contents of your vault.</p>
+
+        <h2>Warranty</h2>
+        <p>The software and this website are provided as is, without warranty of any kind, express or implied, including warranties of merchantability, fitness for a particular purpose, and noninfringement. Version 1.0 has been audited. That sentence is not a promise that every future use, device, or backup will succeed.</p>
+        <p>The warranty wording in the repository LICENSE file is part of the copyright license for the original code.</p>
+
+        <h2>Liability</h2>
+        <p>A.Insiders Network is not liable for any claim, damages, or other liability, whether in contract, tort, or otherwise, arising from the software, the website, the Discord server, or your use of them. That includes a file you cannot open, a shred you turned on, a fingerprint you did not check, and a vault you cannot unlock because the password or backup is gone.</p>
+
+        <h2>Changes</h2>
+        <p>A newer version of these terms will replace this page and show a new date at the top. Using the site, or downloading a later release, after that date means those updated terms apply to that later use. The LICENSE file remains the copyright license for the original code.</p>
+
+        <h2>Contact</h2>
+        <p>Questions about these terms go to the StillSeal Discord: <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer">discord.gg/6QqkA9xBYG</a>.</p>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand-block">
+        <a class="logo" href="index.html">
+          <img class="logo-mark" src="assets/logo.png" alt="" width="33" height="40">
+          StillSeal
+        </a>
+        <p class="footer-tag">Quantum hybrid encryption, made easy, by A.Insiders Network.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <p class="footer-label">Project</p>
+          <a href="https://github.com/AInsiders/stillseal">Repository</a>
+          <a href="https://github.com/AInsiders/stillseal/releases">Releases</a>
+        </div>
+        <div>
+          <p class="footer-label">Policies</p>
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+          <a href="https://github.com/AInsiders/stillseal/blob/main/Stillseal-Source-0.2.0/Stillseal/SECURITY.md">Security notes</a>
+        </div>
+      </nav>
+      <p class="footer-legal">Original code is proprietary. Copyright © 2026 A.Insiders Network. All rights reserved. You may view the public repository. A clone or download is not permission to copy or redistribute it.</p>
+      <div class="footer-discord">
+        <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer" aria-label="StillSeal on Discord">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 2.7218 12.4593 2.7218 4.2786 0 8.5315-.9285 12.4593-2.7218a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script defer src="main.js?v=publish"></script>
+</body>
+</html>

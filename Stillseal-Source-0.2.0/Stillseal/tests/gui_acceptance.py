@@ -75,7 +75,8 @@ def run():
             return answer["result"]
 
         try:
-            wait(lambda: visible("#nav-encrypt") and visible("#nav-settings"), "primary navigation including Settings")
+            wait(lambda: visible("#nav-encrypt") and visible("#nav-settings") and visible("#nav-vault"), "primary navigation")
+            wait(lambda: js("document.querySelector('#page-title') && ['Keys','Encrypt'].includes(document.querySelector('#page-title').textContent)"), "setup or encrypt home")
             wait(lambda: js("document.querySelector('#vault-status').innerText.includes('Not set up')"), "native startup state")
             assert js("getComputedStyle(document.documentElement).colorScheme") == "dark"
             request("createVault", {"password": PASSWORD})

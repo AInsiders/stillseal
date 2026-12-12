@@ -15,7 +15,7 @@ from .errors import SdkError
 from .qr import qr_parts, qr_read
 from .runtime import bind, call
 
-__version__ = "0.2.7"
+__version__ = "1.0"
 
 Progress = Callable[..., None]
 

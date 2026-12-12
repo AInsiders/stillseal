@@ -8,7 +8,7 @@ This project uses **Android Gradle Plugin 9.2.1** and **Gradle 9.4.1** (the same
 
 ## Run / Play
 
-The green Run button builds an unsigned StillSeal APK with the existing apktool pipeline, signs it with the standard Android debug keystore, and installs `org.stillseal.rebuilt.debug`. Android Studio then launches `org.stillseal.app.MainActivity`. That debug package is separate from the Play/evaluation package `org.stillseal.rebuilt`, so a Studio Run does not replace the user’s vault.
+The green Run button builds an unsigned StillSeal APK with the existing apktool pipeline, signs it with the standard Android debug keystore, and installs `org.stillseal.rebuilt.debug` (debuggable so Studio can attach). Android Studio then launches `org.stillseal.app.MainActivity`. That debug package is separate from the Play/evaluation package `org.stillseal.rebuilt`, so a Studio Run does not replace the user’s vault. Release APKs stay non-debuggable.
 
 Debug signing is automatic. You do not need the evaluation PKCS#12 for Play.
 

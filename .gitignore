@@ -29,6 +29,9 @@ nsis*.zip
 # Entire local build tree (evaluation keystore lives there)
 Stillseal-build/
 
+# Local copy of a published release. Public files stay on GitHub Releases.
+/releases/
+
 # Installers and APKs — attach on GitHub Releases, not in git
 StillSeal-Setup.exe
 StillSeal.apk
@@ -52,3 +55,7 @@ Stillseal-Source-0.2.0.zip
 # OS
 .DS_Store
 Thumbs.db
+
+# Website deploy tooling
+site/node_modules/
+site/.wrangler/

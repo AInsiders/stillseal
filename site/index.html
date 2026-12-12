@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StillSeal — Quantum hybrid encryption, made easy</title>
+  <meta name="description" content="Quantum hybrid encryption, made easy. StillSeal seals text or a file with ML-KEM-1024 and X25519 together, then AES-256-GCM, on your own Windows, Linux, or Android device.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="assets/logo.png" type="image/png">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css?v=discord">
+  <script>document.documentElement.classList.add("motion")</script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <div class="backdrop" aria-hidden="true">
+    <div class="parallax layer-far">
+      <span class="bloom bloom-a"></span>
+      <span class="bloom bloom-b"></span>
+      <span class="orbit"></span>
+    </div>
+    <div class="parallax layer-mid">
+      <svg class="ribbons" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#f5f7f8" stop-opacity="0"/>
+            <stop offset="0.42" stop-color="#d5dae1" stop-opacity="0.85"/>
+            <stop offset="0.5" stop-color="#ffffff" stop-opacity="1"/>
+            <stop offset="0.62" stop-color="#8e959e" stop-opacity="0.45"/>
+            <stop offset="1" stop-color="#f5f7f8" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="fluoro" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#00e5ff" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#00e5ff" stop-opacity="1"/>
+            <stop offset="1" stop-color="#00e5ff" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path class="trace trace-1" d="M1040 -80 C 1180 70, 1360 -30, 1580 150" fill="none" stroke="url(#chrome)" stroke-width="16" stroke-linecap="round"/>
+        <path class="trace trace-2" d="M-220 780 C -40 690, 90 930, -60 1080" fill="none" stroke="url(#fluoro)" stroke-width="2.4" stroke-linecap="round"/>
+        <path class="trace trace-3" d="M760 1040 C 1040 930, 1280 1120, 1700 960" fill="none" stroke="url(#chrome)" stroke-width="8" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <a class="logo" href="#hero">
+      <img class="logo-mark" src="assets/logo.png" alt="" width="33" height="40">
+      StillSeal
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" aria-label="Primary">
+      <a href="#protect">Quantum hybrid</a>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#security">Security</a>
+      <a href="#faq">FAQ</a>
+      <span class="nav-rule" aria-hidden="true"></span>
+      <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer">Discord</a>
+      <a class="nav-cta" href="#download">Download</a>
+    </nav>
+  </header>
+
+  <main id="content">
+    <section id="hero" class="band hero">
+      <div class="wrap hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow">StillSeal</p>
+          <h1>Quantum hybrid encryption, made easy</h1>
+          <p class="lede">Seal a message or a file. The post-quantum and classical keys are already combined.</p>
+          <p class="intro">StillSeal uses ML-KEM-1024 and X25519 together, then seals the content with AES-256-GCM. You keep the keys on your own computer or phone. There is no account and no algorithm menu.</p>
+          <div class="actions">
+            <a class="button primary" href="#download">Download</a>
+            <a class="button ghost" href="#how">How it works</a>
+            <a class="button ghost" href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer">Discord</a>
+          </div>
+          <p class="quiet">Version 1.0 has been audited.</p>
+        </div>
+        <div class="emblem" aria-hidden="true">
+          <img src="assets/logo.png" alt="" width="416" height="512">
+        </div>
+        <div class="global-pull" id="download-counts">
+          <p class="global-kicker">Global downloads</p>
+          <p class="global-total" id="download-total" aria-live="polite">—</p>
+          <ul class="global-split">
+            <li data-platform="windows"><span class="plat-name">Windows</span><span class="plat-count">—</span></li>
+            <li data-platform="linux"><span class="plat-name">Linux</span><span class="plat-count">—</span></li>
+            <li data-platform="android"><span class="plat-name">Android</span><span class="plat-count">—</span></li>
+          </ul>
+          <p class="download-leader" id="download-leader" hidden></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="protect" class="band">
+      <div class="wrap reveal">
+        <p class="eyebrow">Quantum hybrid</p>
+        <h2>The hard part is already done</h2>
+        <p>Quantum computers put classical key agreement under pressure. StillSeal does not ask you to assemble a defense. Every archive uses the same quantum hybrid: ML-KEM-1024 with X25519, then HKDF-SHA-512 and streaming AES-256-GCM.</p>
+        <p>You make a vault, check a fingerprint, and encrypt text or one file for someone whose public key you hold.</p>
+        <ul class="points">
+          <li>Easy on purpose. The hybrid profile is already chosen. You seal a message or a single file.</li>
+          <li>Two key agreements in one archive: post-quantum ML-KEM-1024 and classical X25519.</li>
+          <li>Keys stay on your device. There is no account.</li>
+        </ul>
+        <p>The app avoids telemetry and external resources. On Android the package has no Internet permission. On Linux the process tree cannot create network sockets.</p>
+      </div>
+    </section>
+
+    <section id="features" class="band">
+      <div class="wrap reveal">
+        <p class="eyebrow">What you can do</p>
+        <h2>The hard part is already decided</h2>
+        <p class="section-lead">You pick a person and a message or file. StillSeal applies the same quantum hybrid every time. Folder encryption is not part of this version.</p>
+        <div class="cards">
+          <article class="card">
+            <h3>Key vault</h3>
+            <p>Create a vault and an identity, then export its public key. Rotate, revoke, or delete an identity. Revoke keeps the private key so older archives still open. Delete removes that key from this vault.</p>
+          </article>
+          <article class="card">
+            <h3>Contacts</h3>
+            <p>Add a public key from pasted text, a file, or a looping QR code. The scanner shows how many parts it has collected. Compare the full SHA-256 fingerprint out of band.</p>
+          </article>
+          <article class="card">
+            <h3>Encrypt</h3>
+            <p>Choose text or one file, for one or more recipients. You can sign with your identity. A progress bar reports the job. Folder encryption is not available.</p>
+          </article>
+          <article class="card">
+            <h3>Decrypt</h3>
+            <p>Paste the encrypted text or open an archive. Match a key automatically, or choose a private key. Older folder archives still unpack into a folder you choose.</p>
+          </article>
+          <article class="card">
+            <h3>Backup and restore</h3>
+            <p>Settings exports an encrypted copy of every identity, contact, and setting, and can import that file. First-time setup can restore a backup before a vault exists.</p>
+          </article>
+          <article class="card">
+            <h3>It locks</h3>
+            <p>The app locks after five minutes idle. Android also locks in the background or when the screen turns off, except during a running job. Clipboard entries expire after 45 seconds when the system allows it.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" class="band">
+      <div class="wrap reveal">
+        <p class="eyebrow">Three steps</p>
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li>
+            <h3>Make a vault</h3>
+            <p>Create an identity, or restore a full encrypted backup from the setup screen.</p>
+          </li>
+          <li>
+            <h3>Add their public key</h3>
+            <p>Paste their public key, import a file, or scan the QR code, then compare the SHA-256 fingerprint on a channel you trust.</p>
+          </li>
+          <li>
+            <h3>Seal the text or file</h3>
+            <p>StillSeal applies the quantum hybrid for you. They open it in StillSeal with the matching private key.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="security" class="band">
+      <div class="wrap reveal">
+        <p class="eyebrow">Read this before you rely on it</p>
+        <h2>Security notes</h2>
+        <p class="section-lead">These are the boundaries described with the source.</p>
+        <div class="notes">
+          <article>
+            <h3>Offline</h3>
+            <p>The app avoids telemetry and external resources. Android is packaged without Internet permission. The Linux build’s process tree cannot open IPv4, IPv6, or packet sockets.</p>
+          </article>
+          <article>
+            <h3>Hybrid profile</h3>
+            <p>The reader admits one fixed profile: ML-KEM-1024 with X25519, HKDF-SHA-512, and streaming AES-256-GCM. Optional sender authentication uses Ed25519 and ML-DSA-87 together. Recipient keys and signing keys are separate. This is the suite the app always uses.</p>
+          </article>
+          <article>
+            <h3>Audited</h3>
+            <p>StillSeal has been audited.</p>
+          </article>
+          <article>
+            <h3>Shred is optional and off</h3>
+            <p>After a successful encrypt, StillSeal can overwrite that one original file with the Gutmann 35-pass sequence. Desktop does this only for a regular file on a local magnetic disk. It skips SSDs, cloud-sync folders, network shares, and copy-on-write volumes. If the check is uncertain, the original is kept.</p>
+          </article>
+        </div>
+        <p class="after-notes"><a href="https://github.com/AInsiders/stillseal/blob/main/Stillseal-Source-0.2.0/Stillseal/SECURITY.md">Read the security notes</a></p>
+      </div>
+    </section>
+
+    <div class="paper">
+      <section id="download" class="band">
+        <div class="wrap reveal">
+          <p class="eyebrow on-light">Get started</p>
+          <h2>Download StillSeal</h2>
+          <p class="section-lead">Installers are published on the GitHub releases page. Check the SHA-256 listed with the release before you install.</p>
+          <div class="downloads">
+            <article class="dl">
+              <h3>Windows</h3>
+              <p>64-bit setup. It needs administrator access and the Windows Base Filtering Engine service.</p>
+              <a class="button primary" href="https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_windows.exe">Download for Windows</a>
+            </article>
+            <article class="dl">
+              <h3>Linux</h3>
+              <p>64-bit, glibc 2.39 or later, and libseccomp2. Download both files into the same folder, then run <span class="file">stillseal_linux</span>.</p>
+              <div class="stack">
+                <a class="button primary" href="https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_linux">Download installer</a>
+                <a class="text-link" href="https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_linux.tar.xz">Download the archive</a>
+              </div>
+            </article>
+            <article class="dl">
+              <h3>Android</h3>
+              <p>Android 11 or newer, 64-bit ARM and x86-64. Package <span class="file">org.stillseal.rebuilt</span>. Uninstall first only if a different signer is already installed. This build does not uninstall the app for you.</p>
+              <a class="button primary" href="https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_android.apk">Download the APK</a>
+            </article>
+            <article class="dl">
+              <h3>Python SDK</h3>
+              <p>API and command-line tools for the same archives. Python 3.11 or later. It does not open a vault, and it does not replace the apps.</p>
+              <a class="button primary" href="https://github.com/AInsiders/stillseal/releases/latest/download/stillseal_sdk.zip">Download the SDK</a>
+            </article>
+          </div>
+          <p class="more-links">
+            <a href="https://github.com/AInsiders/stillseal/releases">All releases</a>
+            <a href="https://github.com/AInsiders/stillseal">View the repository</a>
+          </p>
+        </div>
+      </section>
+
+      <section id="faq" class="band faq">
+        <div class="wrap narrow reveal">
+          <p class="eyebrow on-light">Questions</p>
+          <h2>FAQ</h2>
+          <div class="faq-list">
+            <details>
+              <summary>What does quantum hybrid encryption mean here?</summary>
+              <p>Each archive uses ML-KEM-1024 and X25519 together, then HKDF-SHA-512 and streaming AES-256-GCM. Optional signatures use Ed25519 and ML-DSA-87 together. You never choose a weaker profile. The file key uses both of those key agreements. StillSeal has been audited.</p>
+            </details>
+            <details>
+              <summary>Does StillSeal need an account or a network?</summary>
+              <p>No. You install it, create a vault on that device, and encrypt there. It is an offline vault. Your keys are not sent to an AI service.</p>
+            </details>
+            <details>
+              <summary>Can I encrypt a folder?</summary>
+              <p>This version encrypts text or a single file. Folder encryption is not available. Archives that were already packed as folders can still be decrypted.</p>
+            </details>
+            <details>
+              <summary>Has StillSeal been audited?</summary>
+              <p>Yes. StillSeal has been audited.</p>
+            </details>
+            <details>
+              <summary>What if I lose this device?</summary>
+              <p>Export a full encrypted backup from Settings and keep that file somewhere you control. Wiping the local vault deletes the identities, contacts, and settings in that file after you type WIPE ME. You can get them back only by restoring a backup you already exported.</p>
+            </details>
+            <details>
+              <summary>Where are the privacy policy and the terms?</summary>
+              <p>The <a href="privacy.html">privacy policy</a> describes the offline vault and this website. The <a href="terms.html">terms</a> follow the repository license: you may install the published apps on your own devices and inspect the public code. Copying, redistributing, or placing StillSeal in another product needs written permission from A.Insiders Network.</p>
+            </details>
+            <details>
+              <summary>Where is the Discord?</summary>
+              <p>The StillSeal server is at <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer">discord.gg/6QqkA9xBYG</a>. Joining is optional. The apps do not connect to Discord.</p>
+            </details>
+            <details>
+              <summary>Which systems does it run on?</summary>
+              <p>64-bit Windows, 64-bit Linux with glibc 2.39 or later and libseccomp, and Android 11 or newer (64-bit ARM and x86-64). The Python SDK uses the same archive format and does not replace those apps.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section id="discord" class="band">
+      <div class="wrap reveal">
+        <p class="eyebrow">Community</p>
+        <h2>StillSeal on Discord</h2>
+        <p>Questions about installs, quantum hybrid encryption, and the apps belong on the StillSeal Discord. The apps stay offline. Joining the server does not connect your vault.</p>
+        <p class="actions"><a class="button primary" href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer">Join the Discord</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand-block">
+        <a class="logo" href="#hero">
+          <img class="logo-mark" src="assets/logo.png" alt="" width="33" height="40">
+          StillSeal
+        </a>
+        <p class="footer-tag">Quantum hybrid encryption, made easy, by A.Insiders Network.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <p class="footer-label">Project</p>
+          <a href="https://github.com/AInsiders/stillseal">Repository</a>
+          <a href="https://github.com/AInsiders/stillseal/releases">Releases</a>
+        </div>
+        <div>
+          <p class="footer-label">Policies</p>
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+          <a href="https://github.com/AInsiders/stillseal/blob/main/Stillseal-Source-0.2.0/Stillseal/SECURITY.md">Security notes</a>
+        </div>
+      </nav>
+      <p class="footer-legal">Original code is proprietary. Copyright © 2026 A.Insiders Network. All rights reserved. You may view the public repository. A clone or download is not permission to copy or redistribute it.</p>
+      <div class="footer-discord">
+        <a href="https://discord.gg/6QqkA9xBYG" rel="noopener noreferrer" aria-label="StillSeal on Discord">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 2.7218 12.4593 2.7218 4.2786 0 8.5315-.9285 12.4593-2.7218a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script defer src="main.js?v=publish"></script>
+</body>
+</html>
