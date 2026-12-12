@@ -49,7 +49,7 @@ jobs:
           if not webhook_url:
               raise ValueError("DISCORD_WEBHOOK_URL is not configured")
           payload = {
-              "content": f"🚀 **StillSeal release: {name}**\\nVersion: `{tag}`\\n{url}",
+              "content": f"🚀 **StillSeal release: {name}**\nVersion: `{tag}`\n{url}",
               "allowed_mentions": {"parse": []},
           }
           request = urllib.request.Request(
