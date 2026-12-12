@@ -51,7 +51,16 @@ def discord_request(channel_id, token, name=None):
                 return json.load(response)
         except urllib.error.HTTPError as error:
             if error.code != 429 or attempt == 2:
-                raise RuntimeError(f"Discord returned HTTP {error.code} for a counter channel") from None
+                content_type = error.headers.get("Content-Type", "")
+                detail = "non-JSON response"
+                if "application/json" in content_type:
+                    try:
+                        code = json.load(error).get("code")
+                        if isinstance(code, int):
+                            detail = f"Discord error code {code}"
+                    except (ValueError, AttributeError):
+                        detail = "invalid JSON response"
+                raise RuntimeError(f"Discord returned HTTP {error.code} ({detail}) for channel {channel_id}") from None
             retry_after = json.load(error).get("retry_after", 1)
             time.sleep(min(max(float(retry_after), 1), 30))
     raise RuntimeError("Discord counter update failed")
