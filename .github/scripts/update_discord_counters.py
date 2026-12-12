@@ -1,0 +1,89 @@
+"""Update three Discord voice-channel names from public GitHub release data."""
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+
+from download_report import get_releases
+
+
+GITHUB_API = "https://api.github.com/repos/AInsiders/stillseal"
+DISCORD_API = "https://discord.com/api/v10"
+GUILD_ID = "1581052190515138691"
+
+
+def github_json(path):
+    request = urllib.request.Request(GITHUB_API + path, headers={
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+        "User-Agent": "stillseal-voice-counters",
+        "X-GitHub-Api-Version": "2022-11-28",
+    })
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+
+def total_downloads(releases):
+    return sum(
+        asset["download_count"]
+        for release in releases if not release.get("draft")
+        for asset in release.get("assets", [])
+        if not asset["name"].lower().endswith((".sha256", ".sha256sum", ".sig", ".asc"))
+    )
+
+
+def discord_request(channel_id, token, name=None):
+    headers = {"Authorization": "Bot " + token,
+               "User-Agent": "DiscordBot (https://github.com/AInsiders/stillseal, 1.0)"}
+    data = None
+    if name is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps({"name": name}).encode("utf-8")
+    request = urllib.request.Request(
+        f"{DISCORD_API}/channels/{channel_id}", headers=headers, data=data,
+        method="PATCH" if name is not None else "GET",
+    )
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or attempt == 2:
+                raise RuntimeError(f"Discord returned HTTP {error.code} for a counter channel") from None
+            retry_after = json.load(error).get("retry_after", 1)
+            time.sleep(min(max(float(retry_after), 1), 30))
+    raise RuntimeError("Discord counter update failed")
+
+
+def main():
+    token = os.environ["DISCORD_COUNTER_BOT_TOKEN"]
+    channel_ids = [os.environ[key] for key in (
+        "DISCORD_DOWNLOADS_CHANNEL_ID", "DISCORD_STARS_CHANNEL_ID", "DISCORD_RELEASE_CHANNEL_ID"
+    )]
+    if not token or len(set(channel_ids)) != 3 or any(not re.fullmatch(r"\d{17,20}", x) for x in channel_ids):
+        raise ValueError("Configure a bot token and three distinct Discord channel IDs")
+
+    repo, latest = github_json(""), github_json("/releases/latest")
+    downloads = total_downloads(get_releases())
+    tag = re.sub(r"[\r\n\t]", " ", latest["tag_name"])[:60]
+    desired = [f"📦 ┃ ᴅᴏᴡɴʟᴏᴀᴅꜱ: {downloads:,}",
+               f"⭐ ┃ ꜱᴛᴀʀꜱ: {repo['stargazers_count']:,}",
+               f"🚀 ┃ ʟᴀᴛᴇꜱᴛ: {tag}"]
+
+    # Validate all targets before changing any. Channel type 2 is a voice channel.
+    channels = [discord_request(channel_id, token) for channel_id in channel_ids]
+    if any(str(channel.get("guild_id")) != GUILD_ID or channel.get("type") != 2 for channel in channels):
+        raise ValueError("All counter targets must be voice channels in the StillSeal server")
+    for channel_id, channel, name in zip(channel_ids, channels, desired):
+        if channel.get("name") != name:
+            discord_request(channel_id, token, name)
+            print("Updated a counter channel.")
+        else:
+            print("Counter channel is already current.")
+
+
+if __name__ == "__main__":
+    main()
+

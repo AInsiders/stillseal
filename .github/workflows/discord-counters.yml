@@ -1,0 +1,31 @@
+name: Update Discord GitHub counters
+
+on:
+  schedule:
+    - cron: '21 * * * *'
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-github-counters
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update voice counters
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DISCORD_COUNTER_BOT_TOKEN: ${{ secrets.DISCORD_COUNTER_BOT_TOKEN }}
+          # These are the three display-only voice channels in the StillSeal server.
+          DISCORD_DOWNLOADS_CHANNEL_ID: '1581188309885911140'
+          DISCORD_STARS_CHANNEL_ID: '1581188348050153503'
+          DISCORD_RELEASE_CHANNEL_ID: '1581188390005510204'
+        run: python3 .github/scripts/update_discord_counters.py
+
