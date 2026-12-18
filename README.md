@@ -25,6 +25,8 @@ The example only reads local files. A match means the file agrees with the suppl
 
 ## Support
 
+Discord is optional. [Join the StillSeal server](https://discord.com/invite/6QqkA9xBYG) or, if you’re already a member, [open Community Support](https://discord.com/channels/1581052190515138691/1581151510132428984).
+
 Read the [privacy policy](https://stillseal.aiinsidersnetwork.workers.dev/privacy) and [terms](https://stillseal.aiinsidersnetwork.workers.dev/terms). Keep private keys, download keys, vault backups and personal files out of public issues.
 
 Copyright © 2026 A.Insiders Network. All rights reserved.
